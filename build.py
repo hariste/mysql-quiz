@@ -1,0 +1,6 @@
+t=open('src/template.html').read()
+seed=open('src/seed.sql').read(); eng=open('src/engine.js').read(); les=open('src/lessons.js').read()
+for s in (seed,eng,les): assert '</script' not in s.lower()
+t=t.replace('/*SEED*/',seed,1).replace('/*ENGINE*/',eng,1).replace('/*LESSONS*/',les,1)
+open('index.html','w').write(t)
+print(len(t))

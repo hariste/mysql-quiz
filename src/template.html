@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sandbox MySQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lab kuliah yang tenang dan tegas; alat kerja, bukan brosur.
+   IDEA: meja praktikum: lembar materi di kiri, konsol database di kanan.
+   PICTURE: editor SQL hitam dan tabel hasil adalah gambarnya; terbuka siap pakai.
+   COLOUR and TYPE: hitam-putih + satu bidang mint #b8f5d0; Space Grotesk, Inter, JetBrains Mono.
+   LAYOUT: tiga kolom (daftar materi, materi, konsol); menumpuk di bawah 1100px dan 700px. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0b0c0c);--ink:light-dark(#0b0c0c,#eef1ef);--mute:light-dark(#59605c,#9aa39f);
+  --line:light-dark(#e1e5e2,#252a28);--soft:light-dark(#f4f6f5,#131615);--mint:#b8f5d0;
+  --band:light-dark(#b8f5d0,#0b0c0c);--band-ink:light-dark(#0b0c0c,#b8f5d0);
+  --ok:light-dark(#0b6b3a,#7ee2a8);--okbg:light-dark(#e6f9ee,#10251a);--err:light-dark(#b42318,#ff8f85);--errbg:light-dark(#fdeceb,#2a1312);
+  --warnbg:light-dark(#fff6e0,#261f0e);--code:#0b0c0c;--codeink:#e9eeeb;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--head:"Space Grotesk",Inter,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+code,kbd{font-family:var(--mono);font-size:.88em}
+code{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 .3em;overflow-wrap:anywhere}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 .35em;background:var(--bg)}
+pre{overflow-x:auto}
+
+/* kerangka */
+.app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh}
+.top{background:var(--band);color:var(--band-ink);display:flex;align-items:center;gap:12px;padding:10px max(2vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font:700 21px/1.05 var(--head);letter-spacing:-.01em;display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand svg{flex:none}
+.chip{font:500 13px var(--mono);border:1.5px solid currentColor;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.status{font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.35}
+.status.ready .dot{opacity:1}
+.status.busy .dot{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.status.busy .dot{animation:none}}
+.btn{min-height:40px;padding:0 14px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.dark{background:var(--ink);color:var(--bg)}
+.btn.dark:hover{opacity:.88}
+.btn.ghost{border-color:var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.top .btn{border-color:currentColor;background:transparent;color:inherit}
+.top .btn:hover{background:light-dark(rgba(0,0,0,.06),rgba(184,245,208,.08))}
+#menuBtn{display:none}
+.short{display:none}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:25;display:none}
+
+.main{display:grid;grid-template-columns:250px minmax(0,1fr) minmax(0,1.2fr);min-height:0}
+.rail,.lesson,.work{overflow-y:auto;min-height:0}
+.rail{border-right:1px solid var(--line);background:var(--soft);padding:14px 10px 30px}
+.lesson{border-right:1px solid var(--line);padding:26px clamp(18px,2.4vw,36px) 60px}
+.work{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+
+/* daftar materi */
+.lvl{margin:6px 0 16px}
+.lvl h3{font:700 15px var(--head);margin:0 6px 2px;display:flex;justify-content:space-between;align-items:baseline}
+.lvl h3 small{font:500 12px var(--sans);color:var(--mute)}
+.meter{height:5px;border-radius:3px;background:var(--line);margin:6px 6px 8px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ink);border-radius:3px;transition:width .3s}
+.rail a{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:7px;color:inherit;text-decoration:none;font-size:14.5px;line-height:1.3}
+.rail a:hover{background:var(--bg)}
+.rail a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.tick{flex:none;width:16px;height:16px;border-radius:50%;border:1.5px solid currentColor;opacity:.5;display:grid;place-items:center}
+.tick.part{opacity:1;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.tick.done{opacity:1;background:var(--mint);border-color:var(--mint)}
+.tick.done::after{content:"";width:4px;height:7px;border:solid #0b0c0c;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.rail .sep{font:600 12px var(--sans);color:var(--mute);margin:18px 8px 6px}
+
+/* materi */
+.crumb{font-size:13px;color:var(--mute);margin:0 0 6px}
+.lesson h1{font:700 clamp(28px,3vw,40px)/1.05 var(--head);letter-spacing:-.015em;margin:0 0 18px;text-wrap:balance}
+.lesson h2{font:700 21px/1.2 var(--head);margin:34px 0 12px}
+.body p,.body li{max-width:68ch}
+.body ul{padding-left:1.2em}
+.body li{margin:3px 0}
+.body pre{position:relative;background:var(--code);color:var(--codeink);border-radius:10px;padding:40px 16px 14px;border:1px solid var(--line);font:13.5px/1.6 var(--mono);margin:14px 0}
+.body pre .try{position:absolute;top:8px;left:12px;font:600 12px var(--sans);background:var(--mint);color:#0b0c0c;border:0;border-radius:6px;padding:5px 10px;opacity:.92}
+.body pre .try:hover{opacity:1}
+.body .tip,.body .warn{border-radius:10px;padding:10px 14px;font-size:15px}
+.body .tip{background:var(--soft);border:1px solid var(--line)}
+.body .warn{background:var(--warnbg);border:1px solid light-dark(#f1dca4,#4a3c18)}
+table.ref{border-collapse:collapse;width:100%;font-size:14.5px;margin:12px 0}
+table.ref th,table.ref td{border-top:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+table.ref th{white-space:nowrap;font-weight:600;width:1%}
+.task{border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0;scroll-margin-top:12px}
+.task.active{border-color:var(--ink)}
+.task.done{border-color:light-dark(#7fdca6,#2c6a46)}
+.task .head{display:flex;gap:10px;align-items:baseline}
+.task .num{flex:none;font:700 14px var(--head);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line)}
+.task.done .num{background:var(--mint);border-color:var(--mint);color:#0b0c0c}
+.task .q{flex:1}
+.task .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.task .acts .btn{min-height:36px;font-size:13.5px;padding:0 12px}
+.fb{margin-top:10px;border-radius:9px;padding:10px 12px;font-size:14.5px}
+.fb.ok{background:var(--okbg);color:var(--ok)}
+.fb.no{background:var(--errbg);color:var(--err)}
+.fb.info{background:var(--soft)}
+.fb details{margin-top:6px;color:var(--ink)}
+.fb summary{cursor:pointer;font-weight:600}
+.sol pre{margin:8px 0 0}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:38px;flex-wrap:wrap}
+.pager a{color:inherit;text-decoration:none;border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px;max-width:48%}
+.pager a:hover{border-color:var(--ink)}
+.pager b{display:block;font:700 16px var(--head)}
+
+/* konsol */
+.editor-wrap{background:var(--code);color:var(--codeink);padding:0 0 10px;flex:none;display:flex;flex-direction:column}
+.etool{display:flex;align-items:center;gap:8px;padding:10px 12px;flex-wrap:wrap}
+.etool .lbl{font:600 13px var(--mono);color:var(--mint);margin-right:auto;white-space:nowrap}
+.etool .btn{border-color:#3a403d;background:transparent;color:var(--codeink);min-height:36px;font-size:13.5px}
+.etool .btn:hover{background:#1c201e}
+.etool .btn.run{background:var(--mint);border-color:var(--mint);color:#0b0c0c}
+.etool .btn.run:hover{background:#a6efc3}
+.etool .hint{font-size:12px;color:#97a19c;white-space:nowrap}
+.ed{position:relative;margin:0 12px;height:clamp(170px,30vh,330px);border:1px solid #2a2f2c;border-radius:9px;background:#070808;overflow:hidden}
+.ed textarea,.ed pre{position:absolute;inset:0;margin:0;padding:12px 14px;font:14px/1.6 var(--mono);white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;tab-size:2;border:0;letter-spacing:0}
+.ed pre{pointer-events:none;color:var(--codeink);overflow:hidden}
+.ed textarea{background:transparent;color:transparent;caret-color:var(--mint);resize:none;outline:none;overflow:auto}
+.ed textarea::selection{background:rgba(184,245,208,.28);color:transparent}
+.ed textarea:focus-visible{outline:none}
+.ed:focus-within{border-color:var(--mint)}
+.k{color:var(--mint);font-weight:600}.f{color:#ffffff;font-weight:600}.s{color:#ffd9a0}.n{color:#a9d8ff}.c{color:#7d8782;font-style:italic}.b{color:#e6c7ff}
+.tabs{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);flex:none;background:var(--bg);overflow-x:auto}
+.tabs button{border:0;background:none;padding:12px 12px 10px;font-weight:600;font-size:14px;color:var(--mute);border-bottom:2.5px solid transparent;white-space:nowrap;min-height:44px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs .tx{margin-left:auto;align-self:center;font-size:12.5px;font-weight:600;background:var(--warnbg);border:1px solid light-dark(#f1dca4,#4a3c18);border-radius:999px;padding:3px 10px;display:none;white-space:nowrap}
+.tabs .tx.on{display:inline-block}
+.pane{flex:1;overflow:auto;padding:14px 14px 40px;min-height:0}
+.empty{color:var(--mute);font-size:15px;padding:24px 6px;max-width:52ch}
+.empty b{color:var(--ink)}
+.res{margin:0 0 18px}
+.res .meta{display:flex;align-items:baseline;gap:10px;font-size:13px;color:var(--mute);margin-bottom:6px;flex-wrap:wrap}
+.res .meta code{background:none;border:0;padding:0;color:var(--ink);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block;flex:1 1 220px}
+.res .meta .cp{border:1px solid var(--line);background:var(--bg);border-radius:6px;font-size:12px;padding:2px 8px;min-height:28px}
+.grid{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:9px}
+.grid table{border-collapse:separate;border-spacing:0;font:13.5px/1.45 var(--mono);min-width:100%}
+.grid th{position:sticky;top:0;background:var(--soft);text-align:left;font-weight:600;padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.grid td{padding:6px 12px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+.grid tr:last-child td{border-bottom:0}
+.grid td.num{text-align:right;font-variant-numeric:tabular-nums}
+.grid td.nul{color:var(--mute);font-style:italic}
+.grid th.rn,.grid td.rn{color:var(--mute);text-align:right;padding-right:6px;width:1%}
+.log{font:13.5px/1.5 var(--mono);padding:8px 12px;border-radius:8px;margin:0 0 10px;background:var(--soft);border-left:3px solid var(--line)}
+.log.ok{border-left-color:var(--ok)}
+.log.err{background:var(--errbg);border-left-color:var(--err);color:var(--err)}
+.log .hint{font-family:var(--sans);font-size:14px;color:var(--ink);margin-top:4px}
+.log .q{color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.sch{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.tbl{border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.tbl header{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--soft);border-bottom:1px solid var(--line)}
+.tbl header b{font:700 15px var(--head);margin-right:auto}
+.tbl header small{color:var(--mute);font-size:12px;white-space:nowrap}
+.tbl header button{border:1px solid var(--line);background:var(--bg);border-radius:6px;font-size:12px;padding:2px 8px;min-height:28px}
+.tbl ul{list-style:none;margin:0;padding:6px 10px 8px;font:12.5px/1.75 var(--mono)}
+.tbl li{display:flex;gap:8px}
+.tbl li span:first-child{flex:1}
+.tbl li .ty{color:var(--mute)}
+.tbl li .key{font-weight:600;font-size:11px;border-radius:4px;padding:0 4px;background:var(--mint);color:#0b0c0c;align-self:center}
+.tbl li .key.fk{background:var(--line);color:var(--ink)}
+.tbl .fkto{color:var(--mute);font-size:11.5px;display:block;padding-left:12px;margin-top:-4px}
+.hist{list-style:none;padding:0;margin:0}
+.hist li{border-bottom:1px solid var(--line)}
+.hist button{width:100%;text-align:left;background:none;border:0;padding:10px 6px;font:13px/1.5 var(--mono);white-space:pre-wrap;max-height:6.2em;overflow:hidden;display:block}
+.hist button:hover{background:var(--soft)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+.toast.on{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:40;padding:16px}
+.modal.on{display:grid}
+.modal .box{background:var(--bg);border-radius:14px;padding:22px;max-width:420px;border:1px solid var(--line)}
+.modal h3{font:700 20px var(--head);margin:0 0 8px}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.loading{padding:30px 16px;color:var(--mute)}
+
+@media (max-width:1100px){
+  .main{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+  #menuBtn{display:inline-flex}
+  .rail{position:fixed;z-index:30;top:0;bottom:0;left:0;width:min(300px,86vw);transform:translateX(-102%);transition:transform .2s;border-right:1px solid var(--line);visibility:hidden}
+  .rail.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.25);visibility:visible}
+  .scrim.on{display:block}
+}
+@media (max-width:760px){
+  .app{height:auto;display:block}
+  .main{display:flex;flex-direction:column}
+  .lesson,.work{overflow:visible;border-right:0}
+  .lesson{padding:22px 16px 26px;border-bottom:1px solid var(--line)}
+  .work{min-height:80vh}
+  .pane{overflow:visible}
+  .grid{max-height:none}
+  .top{position:sticky;top:0;z-index:20}
+  .top .chip,.status .t,.top .long{display:none}
+  .top .short{display:inline}
+  .top{gap:8px}.brand{font-size:18px}.top .btn{min-height:38px;padding:0 11px}
+  .etool .hint{display:none}
+  .pager a{max-width:100%;flex:1}
+}
+@media (prefers-reduced-motion:reduce){.rail,.meter i,.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="15" cy="7" rx="11" ry="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 7v16c0 2.2 4.9 4 11 4s11-1.8 11-4V7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 15c0 2.2 4.9 4 11 4s11-1.8 11-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      Sandbox MySQL
+    </div>
+    <span class="chip">toko_db</span>
+    <button class="btn" id="menuBtn" aria-controls="rail" aria-expanded="false"><span class="long">Daftar materi</span><span class="short">Materi</span></button>
+    <span class="status busy" id="status"><span class="dot"></span><span class="t">Memuat mesin SQL…</span></span>
+    <button class="btn" id="resetBtn">Reset<span class="long"> database</span></button>
+  </header>
+  <div class="main">
+    <nav class="rail" id="rail" aria-label="Daftar materi"></nav>
+    <div class="scrim" id="scrim"></div>
+    <article class="lesson" id="lesson"></article>
+    <section class="work" aria-label="Konsol SQL">
+      <div class="editor-wrap">
+        <div class="etool">
+          <span class="lbl">mysql&gt;</span>
+          <span class="hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> jalankan</span>
+          <button class="btn" id="clearBtn">Kosongkan</button>
+          <button class="btn run" id="runBtn" disabled>Jalankan</button>
+        </div>
+        <div class="ed">
+          <pre id="hl" aria-hidden="true"></pre>
+          <textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editor SQL"></textarea>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="hasil">Hasil</button>
+        <button role="tab" aria-selected="false" data-tab="skema">Struktur database</button>
+        <button role="tab" aria-selected="false" data-tab="riwayat">Riwayat</button>
+        <span class="tx" id="txBadge">Transaksi aktif: belum di-COMMIT</span>
+      </div>
+      <div class="pane" id="pane-hasil" role="tabpanel"><div class="empty">Tulis perintah SQL di editor lalu tekan <b>Jalankan</b>. Hasilnya muncul di sini, lengkap dengan pesan error bergaya MySQL dan petunjuk perbaikannya.</div></div>
+      <div class="pane" id="pane-skema" role="tabpanel" hidden></div>
+      <div class="pane" id="pane-riwayat" role="tabpanel" hidden></div>
+    </section>
+  </div>
+</div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="box">
+    <h3 id="mTitle">Reset database?</h3>
+    <p>Semua tabel dikembalikan ke data awal toko_db. Tabel, view, dan trigger buatanmu akan hilang. Progres latihan tetap tersimpan.</p>
+    <div class="row"><button class="btn ghost" id="mNo">Batal</button><button class="btn dark" id="mYes">Ya, reset</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<template id="about">
+<p>Sandbox ini menjalankan database <b>langsung di browser</b> masing-masing mahasiswa. Tidak perlu instalasi, tidak ada server bersama, dan tidak ada yang bisa merusak data teman. Setiap mahasiswa punya salinan <code>toko_db</code> sendiri.</p>
+<h2>Cara kerja</h2>
+<p>Mesinnya adalah <b>SQLite</b> (pustaka sql.js) yang dibungkus <b>lapisan kompatibilitas MySQL</b>: perintah khas MySQL diterjemahkan dulu sebelum dijalankan, dan pesan error ditampilkan dengan kode serta format MySQL (misalnya <code>ERROR 1054 (42S22): Unknown column</code>) ditambah petunjuk dalam Bahasa Indonesia.</p>
+<h2>Yang didukung</h2>
+<ul>
+<li><code>SHOW TABLES</code>, <code>SHOW DATABASES</code>, <code>DESCRIBE</code>, <code>SHOW CREATE TABLE</code>, <code>SHOW INDEX</code>, <code>SHOW TRIGGERS</code>, <code>USE</code></li>
+<li>DDL gaya MySQL: <code>AUTO_INCREMENT</code>, <code>ENGINE=InnoDB</code>, <code>CHARSET</code>, <code>UNSIGNED</code>, <code>ENUM</code>, <code>KEY idx (...)</code>, <code>TRUNCATE</code>, <code>RENAME TABLE</code>, <code>CREATE OR REPLACE VIEW</code></li>
+<li>Fungsi MySQL: <code>CONCAT</code>, <code>IF</code>, <code>DATE_ADD(... INTERVAL n DAY)</code>, <code>DATE_FORMAT</code>, <code>DATEDIFF</code>, <code>TIMESTAMPDIFF</code>, <code>YEAR</code>/<code>MONTH</code>/<code>DAY</code>, <code>GROUP_CONCAT ... SEPARATOR</code>, <code>LEFT</code>, <code>LPAD</code>, <code>FORMAT</code>, dan lain-lain</li>
+<li>Pembagian ala MySQL (<code>5/2 = 2.5</code>, <code>5 DIV 2 = 2</code>), perbandingan teks tanpa membedakan huruf besar/kecil, FOREIGN KEY ditegakkan</li>
+<li>JOIN, subquery, <code>UNION</code>, CTE &amp; CTE rekursif, window function (<code>ROW_NUMBER</code>, <code>RANK</code>, <code>LAG</code>, ...), view, index, <code>EXPLAIN</code></li>
+<li>Transaksi (<code>START TRANSACTION</code>, <code>COMMIT</code>, <code>ROLLBACK</code>, <code>SAVEPOINT</code>), trigger <code>AFTER</code>/<code>BEFORE</code> dengan <code>DELIMITER</code>, variabel <code>@nama</code>, <code>INSERT IGNORE</code>, <code>ON DUPLICATE KEY UPDATE</code></li>
+</ul>
+<h2>Perbedaan dengan MySQL asli</h2>
+<ul>
+<li>Stored procedure/function, <code>CALL</code>, dan <code>SET NEW.kolom</code> di trigger belum bisa dijalankan.</li>
+<li><code>ALTER TABLE ... MODIFY/CHANGE</code> dan menambah constraint lewat ALTER belum didukung.</li>
+<li>Manajemen user (<code>CREATE USER</code>, <code>GRANT</code>) dan <code>information_schema</code> tidak tersedia.</li>
+<li>Tipe data tidak seketat MySQL: kolom INT masih bisa menerima teks. Mode <code>ONLY_FULL_GROUP_BY</code> tidak ditegakkan.</li>
+<li>Keluaran <code>EXPLAIN</code> berupa rencana eksekusi SQLite, bukan tabel EXPLAIN MySQL.</li>
+<li>Query yang berjalan lebih dari 8 detik dihentikan otomatis.</li>
+</ul>
+<h2>Tips untuk kelas</h2>
+<ul>
+<li>Bagikan tautan langsung ke satu materi dengan menambahkan <code>#id</code> di akhir alamat, misalnya <code>#join</code>, <code>#groupby</code>, <code>#window</code>, atau <code>#tantangan</code>.</li>
+<li>Progres latihan, isi editor, riwayat, dan database tersimpan otomatis di browser mahasiswa, tidak terkirim ke mana pun. Ganti perangkat berarti mulai dari awal.</li>
+<li>Latihan dinilai dengan membandingkan <b>hasil query</b> pada database yang masih baru, bukan teks query-nya. Jadi cara penulisan yang berbeda tetap dianggap benar.</li>
+<li>Tombol <b>Reset database</b> mengembalikan data awal kapan saja.</li>
+<li>Untuk stored procedure dan hak akses, minta mahasiswa memasang MySQL sungguhan (XAMPP, Laragon, atau MySQL Community Server + Workbench).</li>
+</ul>
+</template>
+<script type="text/plain" id="seed-src">/*SEED*/</script>
+<script type="text/plain" id="engine-src">/*ENGINE*/</script>
+<script type="text/plain" id="worker-src">
+const SQLJS_URLS = [
+  'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js',
+  'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js',
+  'https://unpkg.com/sql.js@1.10.3/dist/sql-asm.js'
+];
+let SQL = null, eng = null, SEED = '';
+if (typeof importScripts === 'function' && typeof initSqlJs === 'undefined') {
+  for (const u of SQLJS_URLS) { try { importScripts(u); if (typeof initSqlJs === 'function') break; } catch (e) {} }
+}
+function newDb(bytes) { const db = bytes ? new SQL.Database(bytes) : new SQL.Database(); if (!bytes) db.exec(SEED); return db; }
+function newEngine(bytes) { return new SqlEngine(sqljsDriver(newDb(bytes))); }
+function schema(e) {
+  const out = [];
+  for (const [name, type] of e.tables(true)) {
+    const q = '"' + name.replace(/"/g, '""') + '"';
+    let count = null; try { count = e.q('SELECT COUNT(*) FROM ' + q).rows[0][0]; } catch (x) {}
+    const fks = {}; for (const f of e.q('PRAGMA foreign_key_list(' + q + ')').rows) fks[f[3]] = f[2] + '.' + (f[4] || 'id');
+    const d = e.describe(name).rows.map(r => ({ name: r[0], type: r[1], key: r[3], fk: fks[r[0]] || null }));
+    out.push({ name, type, count, cols: d });
+  }
+  return out;
+}
+function snap() { if (eng.inTx) return null; const b = eng.d.raw.export(); eng.reinit(); return b; }
+function lastSet(rs) { for (let i = rs.length - 1; i >= 0; i--) if (rs[i].columns) return rs[i]; return null; }
+function normCell(v) {
+  if (v === null || v === undefined) return '∅';
+  if (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim())) v = Number(v);
+  if (typeof v === 'number') return (Math.round(v * 100) / 100).toString();
+  return String(v).trim();
+}
+function check(m) {
+  const eu = newEngine(null), es = newEngine(null);
+  try {
+    let ru = eu.execute(m.user);
+    const err = ru.find(r => r.error);
+    if (!ru.length) return { verdict: 'no', msg: 'Editor masih kosong. Tulis query jawabanmu dulu.' };
+    if (err) return { verdict: 'no', msg: 'Query-mu menghasilkan error: ' + err.error.text, hint: err.error.hint };
+    let rs = es.execute(m.sol);
+    if (m.check) { ru = eu.execute(m.check); rs = es.execute(m.check); const e2 = ru.find(r => r.error); if (e2) return { verdict: 'no', msg: 'Hasil akhirnya belum sesuai: ' + e2.error.text, hint: 'Pastikan objek (tabel/kolom/view/trigger) yang diminta soal sudah dibuat dengan nama yang tepat.' }; }
+    const a = lastSet(ru), b = lastSet(rs);
+    if (!a) return { verdict: 'no', msg: 'Query-mu tidak menghasilkan tabel hasil. Soal ini meminta data ditampilkan dengan SELECT.' };
+    const pack = s => ({ columns: s.columns, rows: s.rows.slice(0, 12), total: s.rows.length });
+    const out = (verdict, msg) => ({ verdict, msg, mine: pack(a), want: pack(b) });
+    if (a.columns.length !== b.columns.length) return out('no', `Jumlah kolom berbeda: hasilmu ${a.columns.length} kolom, seharusnya ${b.columns.length} kolom.`);
+    if (a.rows.length !== b.rows.length) return out('no', `Jumlah baris berbeda: hasilmu ${a.rows.length} baris, seharusnya ${b.rows.length} baris. Periksa syarat WHERE, JOIN, atau HAVING.`);
+    const A = a.rows.map(r => JSON.stringify(r.map(normCell))), B = b.rows.map(r => JSON.stringify(r.map(normCell)));
+    if (A.every((x, i) => x === B[i])) return out('ok', 'Benar! Hasilmu sama persis dengan yang diharapkan.');
+    const sa = [...A].sort(), sb = [...B].sort();
+    const same = sa.every((x, i) => x === sb[i]);
+    if (same && m.ordered) return out('no', 'Isinya sudah benar, tapi urutannya belum sesuai. Perhatikan ORDER BY.');
+    if (same) return out('ok', 'Benar! Isi hasilmu sesuai (urutan baris tidak dinilai untuk soal ini).');
+    return out('no', 'Jumlah kolom dan baris sudah sama, tetapi isinya berbeda. Periksa urutan kolom, perhitungan, dan syarat filter.');
+  } finally { try { eu.d.raw.close(); es.d.raw.close(); } catch (x) {} }
+}
+async function handle(m) {
+  if (m.type === 'init') {
+    SEED = m.seed;
+    if (!SQL) { if (typeof initSqlJs !== 'function') throw new Error('Mesin SQL (sql.js) gagal dimuat dari CDN.'); SQL = await initSqlJs(); }
+    if (eng) { try { eng.d.raw.close(); } catch (x) {} }
+    try { eng = newEngine(m.bytes || null); eng.q('SELECT COUNT(*) FROM produk'); } catch (e) { eng = newEngine(null); }
+    return { schema: schema(eng) };
+  }
+  if (m.type === 'exec') { const results = eng.execute(m.sql); let s = null; try { s = schema(eng); } catch (x) {} return { results, schema: s, inTx: eng.inTx, snap: snap() }; }
+  if (m.type === 'reset') { try { eng.d.raw.close(); } catch (x) {} eng = newEngine(null); return { schema: schema(eng), snap: snap(), inTx: false }; }
+  if (m.type === 'check') return check(m);
+  throw new Error('perintah tidak dikenal');
+}
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+  self.onmessage = async (e) => {
+    const { id, ...m } = e.data;
+    try { const r = await handle(m); const tr = r && r.snap ? [r.snap.buffer] : []; self.postMessage({ id, ok: true, r }, tr); }
+    catch (err) { self.postMessage({ id, ok: false, err: String(err && err.message || err) }); }
+  };
+} else { self.__sandboxHandle = handle; }
+</script>
+<script>/*LESSONS*/</script>
+<script>
+{
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('msb-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('msb-' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const SEED = $('#seed-src').textContent;
+const ENGINE_SRC = $('#engine-src').textContent;
+const WORKER_SRC = $('#worker-src').textContent;
+LESSONS.push({ id: 'tentang', lvl: 'lain', title: 'Tentang sandbox (untuk dosen)', tasks: [], ex: 'SHOW TABLES;', body: $('#about').innerHTML });
+const byId = Object.fromEntries(LESSONS.map(l => [l.id, l]));
+
+/* ---------- penyimpanan database (per browser) ---------- */
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(s) { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+let lastSnap = null;
+try { const s = localStorage.getItem('msb-db'); if (s) lastSnap = unb64(s); } catch (e) {}
+function saveSnap(u8) { if (!u8) return; lastSnap = u8; try { localStorage.setItem('msb-db', b64(u8)); } catch (e) {} }
+
+/* ---------- backend: Web Worker (dengan batas waktu) atau thread utama ---------- */
+const Backend = {
+  w: null, seq: 0, pend: new Map(), mode: 'worker', h: null,
+  spawn() {
+    const url = URL.createObjectURL(new Blob([ENGINE_SRC + '\n' + WORKER_SRC], { type: 'text/javascript' }));
+    this.w = new Worker(url);
+    this.w.onmessage = e => { const p = this.pend.get(e.data.id); if (!p) return; clearTimeout(p.t); this.pend.delete(e.data.id); e.data.ok ? p.res(e.data.r) : p.rej(new Error(e.data.err)); };
+    this.w.onerror = e => { e.preventDefault && e.preventDefault(); for (const [id, p] of this.pend) { clearTimeout(p.t); p.rej(new Error('worker')); } this.pend.clear(); };
+  },
+  call(msg, ms = 8000) {
+    if (this.mode === 'main') return this.h(msg);
+    return new Promise((res, rej) => {
+      const id = ++this.seq;
+      const t = setTimeout(() => { this.pend.delete(id); const er = new Error('timeout'); er.timeout = true; rej(er); }, ms);
+      this.pend.set(id, { res, rej, t });
+      this.w.postMessage({ id, ...msg });
+    });
+  },
+  async start() {
+    try { this.spawn(); return await this.call({ type: 'init', seed: SEED, bytes: lastSnap }, 45000); }
+    catch (e) { if (this.w) this.w.terminate(); return this.startMain(); }
+  },
+  loadScript(src, text) { return new Promise((res, rej) => { const s = document.createElement('script'); if (src) { s.src = src; s.onload = res; s.onerror = rej; } s.textContent = text || ''; document.body.appendChild(s); if (!src) res(); }); },
+  async startMain() {
+    this.mode = 'main';
+    for (const u of ['https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js', 'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js', 'https://unpkg.com/sql.js@1.10.3/dist/sql-asm.js']) {
+      try { await this.loadScript(u); if (typeof window.initSqlJs === 'function') break; } catch (e) {}
+    }
+    await this.loadScript(null, ENGINE_SRC + '\n' + WORKER_SRC);
+    this.h = window.__sandboxHandle;
+    return this.h({ type: 'init', seed: SEED, bytes: lastSnap });
+  },
+  async restart() { this.w.terminate(); this.spawn(); return this.call({ type: 'init', seed: SEED, bytes: lastSnap }, 45000); }
+};
+
+/* ---------- status & toast ---------- */
+let ready = false, busy = false;
+function setStatus(kind, text) { const s = $('#status'); s.className = 'status ' + kind; $('.t', s).textContent = text; }
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+
+/* ---------- editor dengan pewarnaan sintaks ---------- */
+const KW = new Set(('select from where and or not in is null like between order by group having limit offset as on join inner left right outer cross natural using union all distinct insert into values update set delete create table view index drop alter add column modify change primary key foreign references unique default check auto_increment constraint if exists case when then else end with recursive over partition rows range unbounded preceding following current row asc desc show tables databases database columns describe desc use start transaction commit rollback savepoint release begin trigger before after for each delimiter explain truncate rename to interval day week month year hour minute second engine true false cascade restrict any some procedure function call grant revoke user identified replace ignore duplicate int integer bigint smallint tinyint mediumint varchar char text longtext date datetime timestamp time decimal numeric float double boolean bool enum unsigned charset collate comment full index indexes keys triggers temporary escape regexp div mod xor sql').split(' '));
+const FN = new Set(('count sum avg min max concat concat_ws upper lower ucase lcase length char_length substring substr mid left right trim ltrim rtrim replace round ceil ceiling floor abs mod pow power sqrt rand now curdate curtime current_date current_timestamp year month day dayname monthname hour minute second datediff date_add date_sub date_format timestampdiff extract last_day ifnull coalesce nullif iif cast convert format lpad rpad locate instr reverse repeat group_concat row_number rank dense_rank ntile lag lead first_value last_value percent_rank cume_dist last_insert_id database version greatest least truncate date quarter week weekday dayofweek str_to_date isnull').split(' '));
+function highlight(src) {
+  const re = /(--[^\n]*|#[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^'\\]|\\.|'')*'?|"(?:[^"\\]|\\.|"")*"?)|(`[^`]*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w$]*)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(src))) {
+    out += esc(src.slice(last, m.index)); last = re.lastIndex;
+    const t = esc(m[0]);
+    if (m[1]) out += '<span class="c">' + t + '</span>';
+    else if (m[2]) out += '<span class="s">' + t + '</span>';
+    else if (m[3]) out += '<span class="b">' + t + '</span>';
+    else if (m[4]) out += '<span class="n">' + t + '</span>';
+    else { const w = m[5].toLowerCase(); const after = src.slice(last).match(/^\s*\(/); out += KW.has(w) && !(FN.has(w) && after) ? '<span class="k">' + t + '</span>' : FN.has(w) && after ? '<span class="f">' + t + '</span>' : t; }
+  }
+  return out + esc(src.slice(last)) + '\n';
+}
+const ta = $('#sql'), hl = $('#hl');
+function syncHL() { hl.innerHTML = highlight(ta.value); hl.scrollTop = ta.scrollTop; }
+function setEditor(text, focus = true) { ta.value = text; syncHL(); store.set('editor', text); if (focus) { ta.focus(); ta.setSelectionRange(text.length, text.length); ta.scrollTop = ta.scrollHeight; } }
+ta.addEventListener('input', () => { syncHL(); store.set('editor', ta.value); });
+ta.addEventListener('scroll', () => { hl.scrollTop = ta.scrollTop; });
+ta.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); return; }
+  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); const s = ta.selectionStart, en = ta.selectionEnd; ta.setRangeText('  ', s, en, 'end'); syncHL(); }
+});
+
+/* ---------- progres ---------- */
+let done = store.get('done', {});
+const taskKey = (l, i) => l + ':' + i;
+function lessonState(l) { if (!l.tasks.length) return done[l.id + ':read'] ? 'done' : ''; const n = l.tasks.filter((t, i) => done[taskKey(l.id, i)]).length; return n === 0 ? '' : n === l.tasks.length ? 'done' : 'part'; }
+
+/* ---------- daftar materi ---------- */
+let cur = null;
+function renderRail() {
+  let h = '';
+  for (const lv of LEVELS) {
+    const ls = LESSONS.filter(l => l.lvl === lv.id);
+    const tot = ls.reduce((a, l) => a + l.tasks.length, 0), got = ls.reduce((a, l) => a + l.tasks.filter((t, i) => done[taskKey(l.id, i)]).length, 0);
+    h += `<div class="lvl"><h3>${lv.name}<small>${got}/${tot} latihan</small></h3><div class="meter"><i style="width:${tot ? got / tot * 100 : 0}%"></i></div>`;
+    h += ls.map(l => `<a href="#${l.id}"${l.id === cur ? ' aria-current="page"' : ''}><span class="tick ${lessonState(l)}"></span>${esc(l.title)}</a>`).join('') + '</div>';
+  }
+  h += `<div class="sep">Lainnya</div><a href="#tentang"${cur === 'tentang' ? ' aria-current="page"' : ''}><span class="tick ${lessonState(byId.tentang)}"></span>Tentang sandbox (untuk dosen)</a>`;
+  $('#rail').innerHTML = h;
+  const a = $('#rail a[aria-current]'); if (a && window.innerWidth > 1100) a.scrollIntoView({ block: 'nearest' });
+}
+
+/* ---------- halaman materi ---------- */
+let activeTask = null;
+function renderLesson(id) {
+  const l = byId[id] || LESSONS[0]; cur = l.id; activeTask = null;
+  const i = LESSONS.indexOf(l), prev = LESSONS[i - 1], next = LESSONS[i + 1];
+  const lvName = (LEVELS.find(v => v.id === l.lvl) || { name: 'Lainnya' }).name;
+  const num = LESSONS.filter(x => x.lvl === l.lvl).indexOf(l) + 1;
+  let h = `<p class="crumb">${lvName}${l.lvl !== 'lain' ? ' · Materi ' + num : ''}</p><h1>${esc(l.title)}</h1><div class="body">${l.body}</div>`;
+  if (l.ex) h += `<p><button class="btn dark" id="exBtn">Muat contoh ke editor</button></p>`;
+  if (l.tasks.length) {
+    h += `<h2>Latihan</h2><p class="crumb" style="margin-top:-6px">Tulis jawaban di editor, lalu tekan <b>Periksa jawaban</b>. Jawaban diperiksa di salinan database yang masih baru, jadi perubahan data sebelumnya tidak mengganggu penilaian.</p>`;
+    h += l.tasks.map((t, k) => `<div class="task${done[taskKey(l.id, k)] ? ' done' : ''}" id="task-${k}" data-k="${k}">
+      <div class="head"><span class="num">${k + 1}</span><div class="q">${t.q}</div></div>
+      <div class="acts"><button class="btn ghost" data-a="start">Kerjakan</button><button class="btn dark" data-a="check">Periksa jawaban</button><button class="btn ghost" data-a="hint">Petunjuk</button><button class="btn ghost" data-a="sol">Lihat solusi</button></div>
+      <div class="out"></div></div>`).join('');
+  } else if (l.id !== 'tentang') {
+    h += `<p class="crumb">Materi ini tidak punya latihan otomatis. Coba contoh-contohnya di editor.</p><p><button class="btn ghost" id="readBtn">${done[l.id + ':read'] ? 'Sudah ditandai selesai' : 'Tandai sudah dibaca'}</button></p>`;
+  }
+  h += `<nav class="pager">${prev ? `<a href="#${prev.id}">← Sebelumnya<b>${esc(prev.title)}</b></a>` : '<span></span>'}${next ? `<a href="#${next.id}" style="text-align:right">Berikutnya →<b>${esc(next.title)}</b></a>` : ''}</nav>`;
+  const el = $('#lesson'); el.innerHTML = h; el.scrollTop = 0;
+  if (window.innerWidth <= 760) window.scrollTo(0, 0);
+  for (const pre of $$('.body pre', el)) { const b = document.createElement('button'); b.className = 'try'; b.textContent = 'Coba'; b.type = 'button'; b.addEventListener('click', () => { setEditor(pre.firstChild.textContent.trim() + '\n'); toast('Disalin ke editor. Tekan Jalankan.'); }); pre.appendChild(b); }
+  const ex = $('#exBtn'); if (ex) ex.addEventListener('click', () => { setEditor(l.ex + (l.ex.endsWith('\n') ? '' : '\n')); toast('Contoh dimuat. Tekan Jalankan (Ctrl+Enter).'); });
+  const rb = $('#readBtn'); if (rb) rb.addEventListener('click', () => { done[l.id + ':read'] = true; store.set('done', done); rb.textContent = 'Sudah ditandai selesai'; renderRail(); });
+  renderRail(); store.set('last', l.id);
+  document.title = l.title + ' · Sandbox MySQL';
+}
+function plain(html) { const d = document.createElement('div'); d.innerHTML = html; return d.textContent.replace(/\s+/g, ' ').trim(); }
+function miniTable(s) {
+  if (!s) return '';
+  return `<div class="grid" style="margin-top:6px;max-height:240px"><table><thead><tr>${s.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table></div>${s.total > s.rows.length ? `<small>…dan ${s.total - s.rows.length} baris lagi</small>` : ''}`;
+}
+$('#lesson').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const card = b.closest('.task'), k = +card.dataset.k, l = byId[cur], t = l.tasks[k], out = $('.out', card);
+  $$('.task.active').forEach(x => x.classList.remove('active')); card.classList.add('active'); activeTask = k;
+  const a = b.dataset.a;
+  if (a === 'start') {
+    if (ta.value.trim()) pushHist(ta.value);
+    setEditor(`-- Latihan ${k + 1}: ${plain(t.q)}\n`);
+    toast('Editor siap. Tulis jawabanmu di bawah komentar.');
+  } else if (a === 'hint') {
+    out.innerHTML = `<div class="fb info"><b>Petunjuk:</b> ${esc(t.hint || 'Baca lagi contoh di materi.')}</div>`;
+  } else if (a === 'sol') {
+    out.innerHTML = `<div class="fb info sol"><b>Salah satu solusi:</b><div class="body"><pre>${esc(t.sol)}</pre></div><p style="margin:8px 0 0"><button class="btn ghost" data-a="use">Salin ke editor</button></p></div>`;
+  } else if (a === 'use') {
+    setEditor(t.sol + '\n');
+  } else if (a === 'check') {
+    if (!ready) return toast('Mesin SQL belum siap.');
+    const user = ta.value;
+    out.innerHTML = '<div class="fb info">Memeriksa…</div>';
+    try {
+      const r = await Backend.call({ type: 'check', user, sol: t.sol, check: t.check || null, ordered: !!t.ordered }, 10000);
+      let h = `<div class="fb ${r.verdict === 'ok' ? 'ok' : 'no'}"><b>${esc(r.msg)}</b>${r.hint ? `<div style="color:var(--ink);margin-top:4px">${esc(r.hint)}</div>` : ''}`;
+      if (r.verdict !== 'ok' && r.want) h += `<details><summary>Bandingkan dengan hasil yang diharapkan</summary><p style="margin:8px 0 0">Hasilmu (${r.mine.total} baris):</p>${miniTable(r.mine)}<p style="margin:10px 0 0">Yang diharapkan (${r.want.total} baris):</p>${miniTable(r.want)}</details>`;
+      out.innerHTML = h + '</div>';
+      if (r.verdict === 'ok') { done[taskKey(cur, k)] = true; store.set('done', done); card.classList.add('done'); renderRail(); }
+    } catch (err) {
+      out.innerHTML = `<div class="fb no">${err.timeout ? 'Pemeriksaan dihentikan karena query berjalan terlalu lama. Periksa apakah ada CTE rekursif tanpa syarat berhenti.' : 'Gagal memeriksa: ' + esc(err.message)}</div>`;
+      if (err.timeout) await recover();
+    }
+  }
+});
+
+/* ---------- menjalankan SQL ---------- */
+const MAXSHOW = 300;
+function cell(v) {
+  if (v === null || v === undefined) return '<td class="nul">NULL</td>';
+  if (typeof v === 'number') { const s = Number.isInteger(v) ? String(v) : String(Math.round(v * 1e4) / 1e4); return `<td class="num">${s}</td>`; }
+  if (v instanceof Uint8Array) return `<td class="nul">[BLOB ${v.length} byte]</td>`;
+  return `<td title="${esc(v)}">${esc(v)}</td>`;
+}
+const fmtMs = ms => (ms / 1000).toFixed(3).replace('.', ',') + ' dtk';
+let lastResults = [];
+function renderResults(results, note) {
+  lastResults = results;
+  let h = note || '';
+  results.forEach((r, i) => {
+    const q = esc(r.sql.replace(/\s+/g, ' '));
+    if (r.error) {
+      h += `<div class="log err"><span class="q">${q}</span>${esc(r.error.text)}${r.error.hint ? `<div class="hint">${esc(r.error.hint)}</div>` : ''}</div>`;
+    } else if (r.columns) {
+      const n = r.rows.length, shown = r.rows.slice(0, MAXSHOW);
+      h += `<div class="res"><div class="meta"><code>${q}</code><span>${n === 0 ? 'Empty set' : n + (r.truncated ? '+' : '') + ' baris'} (${fmtMs(r.ms)})</span>${n ? `<button class="cp" data-i="${i}">Salin</button>` : ''}</div>`;
+      h += `<div class="grid"><table><thead><tr><th class="rn">#</th>${r.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>`;
+      h += shown.map((row, j) => `<tr><td class="rn">${j + 1}</td>${row.map(cell).join('')}</tr>`).join('');
+      if (!n) h += `<tr><td class="rn"></td><td colspan="${r.columns.length}" class="nul">Tidak ada baris yang cocok.</td></tr>`;
+      h += `</tbody></table></div>${n > MAXSHOW ? `<small>Menampilkan ${MAXSHOW} dari ${n}${r.truncated ? '+' : ''} baris. Tambahkan LIMIT untuk hasil yang lebih ringkas.</small>` : ''}</div>`;
+    } else {
+      h += `<div class="log ok"><span class="q">${q}</span>${esc(r.info || 'Query OK')} (${fmtMs(r.ms)})</div>`;
+    }
+  });
+  if (!results.length) h += '<div class="empty">Tidak ada perintah untuk dijalankan.</div>';
+  $('#pane-hasil').innerHTML = h;
+  showTab('hasil');
+  $('#pane-hasil').scrollTop = 0;
+}
+$('#pane-hasil').addEventListener('click', async e => {
+  const b = e.target.closest('.cp'); if (!b) return;
+  const r = lastResults[+b.dataset.i];
+  const tsv = [r.columns, ...r.rows].map(row => row.map(v => v === null ? 'NULL' : String(v).replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(tsv); toast('Hasil disalin (bisa ditempel ke Excel/Sheets).'); } catch (err) { toast('Browser menolak akses clipboard.'); }
+});
+function setTx(on) { $('#txBadge').classList.toggle('on', !!on); }
+async function recover() {
+  setStatus('busy', 'Memulihkan…');
+  try { const r = await Backend.restart(); schemaData = r.schema; renderSchema(); setTx(false); } catch (e) {}
+  setStatus('ready', 'Siap');
+}
+async function run() {
+  if (!ready || busy) return;
+  let text = ta.value;
+  const s = ta.selectionStart, en = ta.selectionEnd;
+  let note = '';
+  if (en > s && ta.value.slice(s, en).trim()) { text = ta.value.slice(s, en); note = '<div class="log">Menjalankan teks yang diblok saja.</div>'; }
+  if (!text.trim()) return toast('Editor masih kosong.');
+  busy = true; $('#runBtn').disabled = true; setStatus('busy', 'Menjalankan…');
+  pushHist(ta.value);
+  try {
+    const r = await Backend.call({ type: 'exec', sql: text });
+    if (r.snap) saveSnap(r.snap);
+    if (r.schema) { schemaData = r.schema; renderSchema(); }
+    setTx(r.inTx);
+    renderResults(r.results, note);
+  } catch (err) {
+    if (err.timeout) {
+      renderResults([], '<div class="log err">ERROR 3024 (HY000): Query execution was interrupted, maximum statement execution time exceeded<div class="hint">Query dihentikan setelah 8 detik. Penyebab umum: CTE rekursif tanpa syarat berhenti (WHERE n &lt; ...), atau JOIN tanpa ON yang menghasilkan jutaan baris. Database dikembalikan ke kondisi terakhir yang tersimpan.</div></div>');
+      await recover();
+    } else renderResults([], `<div class="log err">${esc(err.message)}</div>`);
+  }
+  busy = false; $('#runBtn').disabled = false; setStatus('ready', 'Siap');
+}
+$('#runBtn').addEventListener('click', run);
+$('#clearBtn').addEventListener('click', () => { if (ta.value.trim()) pushHist(ta.value); setEditor(''); });
+
+/* ---------- struktur database ---------- */
+let schemaData = [];
+function renderSchema() {
+  const el = $('#pane-skema');
+  if (!schemaData || !schemaData.length) { el.innerHTML = '<div class="empty">Belum ada tabel.</div>'; return; }
+  el.innerHTML = `<p class="crumb" style="margin:0 0 12px">Klik <b>Lihat isi</b> untuk menampilkan data. <span class="key" style="font:600 11px var(--sans);background:var(--mint);color:#0b0c0c;border-radius:4px;padding:0 4px">PK</span> = primary key, <span style="font:600 11px var(--sans);background:var(--line);border-radius:4px;padding:0 4px">FK</span> = foreign key (relasi ke tabel lain).</p><div class="sch">` + schemaData.map(t => `<div class="tbl"><header><b>${esc(t.name)}</b><small>${t.type === 'view' ? 'view · ' : ''}${t.count ?? '?'} baris</small><button data-t="${esc(t.name)}">Lihat isi</button></header><ul>${t.cols.map(c => `<li><span>${esc(c.name)}</span><span class="ty">${esc(c.type)}</span>${c.key === 'PRI' ? '<span class="key">PK</span>' : c.fk ? '<span class="key fk">FK</span>' : ''}</li>${c.fk ? `<span class="fkto">→ ${esc(c.fk)}</span>` : ''}`).join('')}</ul></div>`).join('') + '</div>';
+}
+$('#pane-skema').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; const n = b.dataset.t; const q = /^[A-Za-z_]\w*$/.test(n) ? n : '`' + n + '`'; setEditor(`SELECT * FROM ${q} LIMIT 50;\n`, false); run(); });
+
+/* ---------- riwayat ---------- */
+let hist = store.get('hist', []);
+function pushHist(t) { t = t.trim(); if (!t) return; hist = [t, ...hist.filter(x => x !== t)].slice(0, 40); store.set('hist', hist); renderHist(); }
+function renderHist() { $('#pane-riwayat').innerHTML = hist.length ? `<p class="crumb" style="margin:0 0 8px">Klik untuk memuat kembali ke editor. Tersimpan di browser ini.</p><ul class="hist">${hist.map((h, i) => `<li><button data-h="${i}">${esc(h)}</button></li>`).join('')}</ul>` : '<div class="empty">Belum ada riwayat.</div>'; }
+$('#pane-riwayat').addEventListener('click', e => { const b = e.target.closest('button[data-h]'); if (b) setEditor(hist[+b.dataset.h] + '\n'); });
+
+/* ---------- tab ---------- */
+function showTab(name) { $$('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name)); ['hasil', 'skema', 'riwayat'].forEach(n => $('#pane-' + n).hidden = n !== name); }
+$$('.tabs [data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+/* ---------- menu (layar sempit) ---------- */
+function menu(open) { $('#rail').classList.toggle('open', open); $('#scrim').classList.toggle('on', open); $('#menuBtn').setAttribute('aria-expanded', open); }
+$('#menuBtn').addEventListener('click', () => menu(!$('#rail').classList.contains('open')));
+$('#scrim').addEventListener('click', () => menu(false));
+$('#rail').addEventListener('click', e => { if (e.target.closest('a')) menu(false); });
+
+/* ---------- reset ---------- */
+$('#resetBtn').addEventListener('click', () => { $('#modal').classList.add('on'); $('#mYes').focus(); });
+$('#mNo').addEventListener('click', () => $('#modal').classList.remove('on'));
+$('#modal').addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').classList.remove('on'); });
+$('#mYes').addEventListener('click', async () => {
+  $('#modal').classList.remove('on');
+  if (!ready) return;
+  const r = await Backend.call({ type: 'reset' });
+  saveSnap(r.snap); schemaData = r.schema; renderSchema(); setTx(false);
+  renderResults([], '<div class="log ok">Database toko_db dikembalikan ke data awal.</div>');
+});
+
+/* ---------- routing ---------- */
+function route() { const id = location.hash.slice(1); renderLesson(byId[id] ? id : (store.get('last', null) && byId[store.get('last', null)] ? store.get('last') : LESSONS[0].id)); }
+window.addEventListener('hashchange', route);
+
+/* ---------- mulai ---------- */
+route();
+setEditor(store.get('editor', '-- Selamat datang! Coba jalankan perintah ini:\nSHOW TABLES;\n\nSELECT nama, harga, stok\nFROM produk\nORDER BY harga DESC\nLIMIT 5;\n'), false);
+renderHist();
+$('#pane-skema').innerHTML = '<div class="loading">Memuat struktur…</div>';
+(async () => {
+  try {
+    const r = await Backend.start();
+    schemaData = r.schema; renderSchema();
+    ready = true; $('#runBtn').disabled = false; setStatus('ready', Backend.mode === 'worker' ? 'Siap' : 'Siap (mode dasar)');
+  } catch (e) {
+    setStatus('', 'Gagal memuat');
+    $('#pane-hasil').innerHTML = `<div class="log err">Mesin SQL gagal dimuat (${esc(e.message)}). Sandbox ini mengunduh pustaka sql.js (±1,5 MB) dari CDN saat pertama dibuka. Periksa koneksi internet, lalu muat ulang halaman.</div>`;
+  }
+})();
+}
+</script>
+
+</body>
+</html>

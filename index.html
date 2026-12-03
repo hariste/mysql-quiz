@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sandbox MySQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lab kuliah yang tenang dan tegas; alat kerja, bukan brosur.
+   IDEA: meja praktikum: lembar materi di kiri, konsol database di kanan.
+   PICTURE: editor SQL hitam dan tabel hasil adalah gambarnya; terbuka siap pakai.
+   COLOUR and TYPE: hitam-putih + satu bidang mint #b8f5d0; Space Grotesk, Inter, JetBrains Mono.
+   LAYOUT: tiga kolom (daftar materi, materi, konsol); menumpuk di bawah 1100px dan 700px. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0b0c0c);--ink:light-dark(#0b0c0c,#eef1ef);--mute:light-dark(#59605c,#9aa39f);
+  --line:light-dark(#e1e5e2,#252a28);--soft:light-dark(#f4f6f5,#131615);--mint:#b8f5d0;
+  --band:light-dark(#b8f5d0,#0b0c0c);--band-ink:light-dark(#0b0c0c,#b8f5d0);
+  --ok:light-dark(#0b6b3a,#7ee2a8);--okbg:light-dark(#e6f9ee,#10251a);--err:light-dark(#b42318,#ff8f85);--errbg:light-dark(#fdeceb,#2a1312);
+  --warnbg:light-dark(#fff6e0,#261f0e);--code:#0b0c0c;--codeink:#e9eeeb;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--head:"Space Grotesk",Inter,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+code,kbd{font-family:var(--mono);font-size:.88em}
+code{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 .3em;overflow-wrap:anywhere}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 .35em;background:var(--bg)}
+pre{overflow-x:auto}
+
+/* kerangka */
+.app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh}
+.top{background:var(--band);color:var(--band-ink);display:flex;align-items:center;gap:12px;padding:10px max(2vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font:700 21px/1.05 var(--head);letter-spacing:-.01em;display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand svg{flex:none}
+.chip{font:500 13px var(--mono);border:1.5px solid currentColor;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.status{font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.35}
+.status.ready .dot{opacity:1}
+.status.busy .dot{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.status.busy .dot{animation:none}}
+.btn{min-height:40px;padding:0 14px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.dark{background:var(--ink);color:var(--bg)}
+.btn.dark:hover{opacity:.88}
+.btn.ghost{border-color:var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.top .btn{border-color:currentColor;background:transparent;color:inherit}
+.top .btn:hover{background:light-dark(rgba(0,0,0,.06),rgba(184,245,208,.08))}
+#menuBtn{display:none}
+.short{display:none}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:25;display:none}
+
+.main{display:grid;grid-template-columns:250px minmax(0,1fr) minmax(0,1.2fr);min-height:0}
+.rail,.lesson,.work{overflow-y:auto;min-height:0}
+.rail{border-right:1px solid var(--line);background:var(--soft);padding:14px 10px 30px}
+.lesson{border-right:1px solid var(--line);padding:26px clamp(18px,2.4vw,36px) 60px}
+.work{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+
+/* daftar materi */
+.lvl{margin:6px 0 16px}
+.lvl h3{font:700 15px var(--head);margin:0 6px 2px;display:flex;justify-content:space-between;align-items:baseline}
+.lvl h3 small{font:500 12px var(--sans);color:var(--mute)}
+.meter{height:5px;border-radius:3px;background:var(--line);margin:6px 6px 8px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ink);border-radius:3px;transition:width .3s}
+.rail a{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:7px;color:inherit;text-decoration:none;font-size:14.5px;line-height:1.3}
+.rail a:hover{background:var(--bg)}
+.rail a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.tick{flex:none;width:16px;height:16px;border-radius:50%;border:1.5px solid currentColor;opacity:.5;display:grid;place-items:center}
+.tick.part{opacity:1;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.tick.done{opacity:1;background:var(--mint);border-color:var(--mint)}
+.tick.done::after{content:"";width:4px;height:7px;border:solid #0b0c0c;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.rail .sep{font:600 12px var(--sans);color:var(--mute);margin:18px 8px 6px}
+
+/* materi */
+.crumb{font-size:13px;color:var(--mute);margin:0 0 6px}
+.lesson h1{font:700 clamp(28px,3vw,40px)/1.05 var(--head);letter-spacing:-.015em;margin:0 0 18px;text-wrap:balance}
+.lesson h2{font:700 21px/1.2 var(--head);margin:34px 0 12px}
+.body p,.body li{max-width:68ch}
+.body ul{padding-left:1.2em}
+.body li{margin:3px 0}
+.body pre{position:relative;background:var(--code);color:var(--codeink);border-radius:10px;padding:40px 16px 14px;border:1px solid var(--line);font:13.5px/1.6 var(--mono);margin:14px 0}
+.body pre .try{position:absolute;top:8px;left:12px;font:600 12px var(--sans);background:var(--mint);color:#0b0c0c;border:0;border-radius:6px;padding:5px 10px;opacity:.92}
+.body pre .try:hover{opacity:1}
+.body .tip,.body .warn{border-radius:10px;padding:10px 14px;font-size:15px}
+.body .tip{background:var(--soft);border:1px solid var(--line)}
+.body .warn{background:var(--warnbg);border:1px solid light-dark(#f1dca4,#4a3c18)}
+table.ref{border-collapse:collapse;width:100%;font-size:14.5px;margin:12px 0}
+table.ref th,table.ref td{border-top:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+table.ref th{white-space:nowrap;font-weight:600;width:1%}
+.task{border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0;scroll-margin-top:12px}
+.task.active{border-color:var(--ink)}
+.task.done{border-color:light-dark(#7fdca6,#2c6a46)}
+.task .head{display:flex;gap:10px;align-items:baseline}
+.task .num{flex:none;font:700 14px var(--head);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line)}
+.task.done .num{background:var(--mint);border-color:var(--mint);color:#0b0c0c}
+.task .q{flex:1}
+.task .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.task .acts .btn{min-height:36px;font-size:13.5px;padding:0 12px}
+.fb{margin-top:10px;border-radius:9px;padding:10px 12px;font-size:14.5px}
+.fb.ok{background:var(--okbg);color:var(--ok)}
+.fb.no{background:var(--errbg);color:var(--err)}
+.fb.info{background:var(--soft)}
+.fb details{margin-top:6px;color:var(--ink)}
+.fb summary{cursor:pointer;font-weight:600}
+.sol pre{margin:8px 0 0}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:38px;flex-wrap:wrap}
+.pager a{color:inherit;text-decoration:none;border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px;max-width:48%}
+.pager a:hover{border-color:var(--ink)}
+.pager b{display:block;font:700 16px var(--head)}
+
+/* konsol */
+.editor-wrap{background:var(--code);color:var(--codeink);padding:0 0 10px;flex:none;display:flex;flex-direction:column}
+.etool{display:flex;align-items:center;gap:8px;padding:10px 12px;flex-wrap:wrap}
+.etool .lbl{font:600 13px var(--mono);color:var(--mint);margin-right:auto;white-space:nowrap}
+.etool .btn{border-color:#3a403d;background:transparent;color:var(--codeink);min-height:36px;font-size:13.5px}
+.etool .btn:hover{background:#1c201e}
+.etool .btn.run{background:var(--mint);border-color:var(--mint);color:#0b0c0c}
+.etool .btn.run:hover{background:#a6efc3}
+.etool .hint{font-size:12px;color:#97a19c;white-space:nowrap}
+.ed{position:relative;margin:0 12px;height:clamp(170px,30vh,330px);border:1px solid #2a2f2c;border-radius:9px;background:#070808;overflow:hidden}
+.ed textarea,.ed pre{position:absolute;inset:0;margin:0;padding:12px 14px;font:14px/1.6 var(--mono);white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;tab-size:2;border:0;letter-spacing:0}
+.ed pre{pointer-events:none;color:var(--codeink);overflow:hidden}
+.ed textarea{background:transparent;color:transparent;caret-color:var(--mint);resize:none;outline:none;overflow:auto}
+.ed textarea::selection{background:rgba(184,245,208,.28);color:transparent}
+.ed textarea:focus-visible{outline:none}
+.ed:focus-within{border-color:var(--mint)}
+.k{color:var(--mint);font-weight:600}.f{color:#ffffff;font-weight:600}.s{color:#ffd9a0}.n{color:#a9d8ff}.c{color:#7d8782;font-style:italic}.b{color:#e6c7ff}
+.tabs{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);flex:none;background:var(--bg);overflow-x:auto}
+.tabs button{border:0;background:none;padding:12px 12px 10px;font-weight:600;font-size:14px;color:var(--mute);border-bottom:2.5px solid transparent;white-space:nowrap;min-height:44px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs .tx{margin-left:auto;align-self:center;font-size:12.5px;font-weight:600;background:var(--warnbg);border:1px solid light-dark(#f1dca4,#4a3c18);border-radius:999px;padding:3px 10px;display:none;white-space:nowrap}
+.tabs .tx.on{display:inline-block}
+.pane{flex:1;overflow:auto;padding:14px 14px 40px;min-height:0}
+.empty{color:var(--mute);font-size:15px;padding:24px 6px;max-width:52ch}
+.empty b{color:var(--ink)}
+.res{margin:0 0 18px}
+.res .meta{display:flex;align-items:baseline;gap:10px;font-size:13px;color:var(--mute);margin-bottom:6px;flex-wrap:wrap}
+.res .meta code{background:none;border:0;padding:0;color:var(--ink);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block;flex:1 1 220px}
+.res .meta .cp{border:1px solid var(--line);background:var(--bg);border-radius:6px;font-size:12px;padding:2px 8px;min-height:28px}
+.grid{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:9px}
+.grid table{border-collapse:separate;border-spacing:0;font:13.5px/1.45 var(--mono);min-width:100%}
+.grid th{position:sticky;top:0;background:var(--soft);text-align:left;font-weight:600;padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.grid td{padding:6px 12px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+.grid tr:last-child td{border-bottom:0}
+.grid td.num{text-align:right;font-variant-numeric:tabular-nums}
+.grid td.nul{color:var(--mute);font-style:italic}
+.grid th.rn,.grid td.rn{color:var(--mute);text-align:right;padding-right:6px;width:1%}
+.log{font:13.5px/1.5 var(--mono);padding:8px 12px;border-radius:8px;margin:0 0 10px;background:var(--soft);border-left:3px solid var(--line)}
+.log.ok{border-left-color:var(--ok)}
+.log.err{background:var(--errbg);border-left-color:var(--err);color:var(--err)}
+.log .hint{font-family:var(--sans);font-size:14px;color:var(--ink);margin-top:4px}
+.log .q{color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.sch{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.tbl{border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.tbl header{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--soft);border-bottom:1px solid var(--line)}
+.tbl header b{font:700 15px var(--head);margin-right:auto}
+.tbl header small{color:var(--mute);font-size:12px;white-space:nowrap}
+.tbl header button{border:1px solid var(--line);background:var(--bg);border-radius:6px;font-size:12px;padding:2px 8px;min-height:28px}
+.tbl ul{list-style:none;margin:0;padding:6px 10px 8px;font:12.5px/1.75 var(--mono)}
+.tbl li{display:flex;gap:8px}
+.tbl li span:first-child{flex:1}
+.tbl li .ty{color:var(--mute)}
+.tbl li .key{font-weight:600;font-size:11px;border-radius:4px;padding:0 4px;background:var(--mint);color:#0b0c0c;align-self:center}
+.tbl li .key.fk{background:var(--line);color:var(--ink)}
+.tbl .fkto{color:var(--mute);font-size:11.5px;display:block;padding-left:12px;margin-top:-4px}
+.hist{list-style:none;padding:0;margin:0}
+.hist li{border-bottom:1px solid var(--line)}
+.hist button{width:100%;text-align:left;background:none;border:0;padding:10px 6px;font:13px/1.5 var(--mono);white-space:pre-wrap;max-height:6.2em;overflow:hidden;display:block}
+.hist button:hover{background:var(--soft)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+.toast.on{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:40;padding:16px}
+.modal.on{display:grid}
+.modal .box{background:var(--bg);border-radius:14px;padding:22px;max-width:420px;border:1px solid var(--line)}
+.modal h3{font:700 20px var(--head);margin:0 0 8px}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.loading{padding:30px 16px;color:var(--mute)}
+
+@media (max-width:1100px){
+  .main{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+  #menuBtn{display:inline-flex}
+  .rail{position:fixed;z-index:30;top:0;bottom:0;left:0;width:min(300px,86vw);transform:translateX(-102%);transition:transform .2s;border-right:1px solid var(--line);visibility:hidden}
+  .rail.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.25);visibility:visible}
+  .scrim.on{display:block}
+}
+@media (max-width:760px){
+  .app{height:auto;display:block}
+  .main{display:flex;flex-direction:column}
+  .lesson,.work{overflow:visible;border-right:0}
+  .lesson{padding:22px 16px 26px;border-bottom:1px solid var(--line)}
+  .work{min-height:80vh}
+  .pane{overflow:visible}
+  .grid{max-height:none}
+  .top{position:sticky;top:0;z-index:20}
+  .top .chip,.status .t,.top .long{display:none}
+  .top .short{display:inline}
+  .top{gap:8px}.brand{font-size:18px}.top .btn{min-height:38px;padding:0 11px}
+  .etool .hint{display:none}
+  .pager a{max-width:100%;flex:1}
+}
+@media (prefers-reduced-motion:reduce){.rail,.meter i,.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="15" cy="7" rx="11" ry="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 7v16c0 2.2 4.9 4 11 4s11-1.8 11-4V7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 15c0 2.2 4.9 4 11 4s11-1.8 11-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      Sandbox MySQL
+    </div>
+    <span class="chip">toko_db</span>
+    <button class="btn" id="menuBtn" aria-controls="rail" aria-expanded="false"><span class="long">Daftar materi</span><span class="short">Materi</span></button>
+    <span class="status busy" id="status"><span class="dot"></span><span class="t">Memuat mesin SQL…</span></span>
+    <button class="btn" id="resetBtn">Reset<span class="long"> database</span></button>
+  </header>
+  <div class="main">
+    <nav class="rail" id="rail" aria-label="Daftar materi"></nav>
+    <div class="scrim" id="scrim"></div>
+    <article class="lesson" id="lesson"></article>
+    <section class="work" aria-label="Konsol SQL">
+      <div class="editor-wrap">
+        <div class="etool">
+          <span class="lbl">mysql&gt;</span>
+          <span class="hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> jalankan</span>
+          <button class="btn" id="clearBtn">Kosongkan</button>
+          <button class="btn run" id="runBtn" disabled>Jalankan</button>
+        </div>
+        <div class="ed">
+          <pre id="hl" aria-hidden="true"></pre>
+          <textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editor SQL"></textarea>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="hasil">Hasil</button>
+        <button role="tab" aria-selected="false" data-tab="skema">Struktur database</button>
+        <button role="tab" aria-selected="false" data-tab="riwayat">Riwayat</button>
+        <span class="tx" id="txBadge">Transaksi aktif: belum di-COMMIT</span>
+      </div>
+      <div class="pane" id="pane-hasil" role="tabpanel"><div class="empty">Tulis perintah SQL di editor lalu tekan <b>Jalankan</b>. Hasilnya muncul di sini, lengkap dengan pesan error bergaya MySQL dan petunjuk perbaikannya.</div></div>
+      <div class="pane" id="pane-skema" role="tabpanel" hidden></div>
+      <div class="pane" id="pane-riwayat" role="tabpanel" hidden></div>
+    </section>
+  </div>
+</div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="box">
+    <h3 id="mTitle">Reset database?</h3>
+    <p>Semua tabel dikembalikan ke data awal toko_db. Tabel, view, dan trigger buatanmu akan hilang. Progres latihan tetap tersimpan.</p>
+    <div class="row"><button class="btn ghost" id="mNo">Batal</button><button class="btn dark" id="mYes">Ya, reset</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<template id="about">
+<p>Sandbox ini menjalankan database <b>langsung di browser</b> masing-masing mahasiswa. Tidak perlu instalasi, tidak ada server bersama, dan tidak ada yang bisa merusak data teman. Setiap mahasiswa punya salinan <code>toko_db</code> sendiri.</p>
+<h2>Cara kerja</h2>
+<p>Mesinnya adalah <b>SQLite</b> (pustaka sql.js) yang dibungkus <b>lapisan kompatibilitas MySQL</b>: perintah khas MySQL diterjemahkan dulu sebelum dijalankan, dan pesan error ditampilkan dengan kode serta format MySQL (misalnya <code>ERROR 1054 (42S22): Unknown column</code>) ditambah petunjuk dalam Bahasa Indonesia.</p>
+<h2>Yang didukung</h2>
+<ul>
+<li><code>SHOW TABLES</code>, <code>SHOW DATABASES</code>, <code>DESCRIBE</code>, <code>SHOW CREATE TABLE</code>, <code>SHOW INDEX</code>, <code>SHOW TRIGGERS</code>, <code>USE</code></li>
+<li>DDL gaya MySQL: <code>AUTO_INCREMENT</code>, <code>ENGINE=InnoDB</code>, <code>CHARSET</code>, <code>UNSIGNED</code>, <code>ENUM</code>, <code>KEY idx (...)</code>, <code>TRUNCATE</code>, <code>RENAME TABLE</code>, <code>CREATE OR REPLACE VIEW</code></li>
+<li>Fungsi MySQL: <code>CONCAT</code>, <code>IF</code>, <code>DATE_ADD(... INTERVAL n DAY)</code>, <code>DATE_FORMAT</code>, <code>DATEDIFF</code>, <code>TIMESTAMPDIFF</code>, <code>YEAR</code>/<code>MONTH</code>/<code>DAY</code>, <code>GROUP_CONCAT ... SEPARATOR</code>, <code>LEFT</code>, <code>LPAD</code>, <code>FORMAT</code>, dan lain-lain</li>
+<li>Pembagian ala MySQL (<code>5/2 = 2.5</code>, <code>5 DIV 2 = 2</code>), perbandingan teks tanpa membedakan huruf besar/kecil, FOREIGN KEY ditegakkan</li>
+<li>JOIN, subquery, <code>UNION</code>, CTE &amp; CTE rekursif, window function (<code>ROW_NUMBER</code>, <code>RANK</code>, <code>LAG</code>, ...), view, index, <code>EXPLAIN</code></li>
+<li>Transaksi (<code>START TRANSACTION</code>, <code>COMMIT</code>, <code>ROLLBACK</code>, <code>SAVEPOINT</code>), trigger <code>AFTER</code>/<code>BEFORE</code> dengan <code>DELIMITER</code>, variabel <code>@nama</code>, <code>INSERT IGNORE</code>, <code>ON DUPLICATE KEY UPDATE</code></li>
+</ul>
+<h2>Perbedaan dengan MySQL asli</h2>
+<ul>
+<li>Stored procedure/function, <code>CALL</code>, dan <code>SET NEW.kolom</code> di trigger belum bisa dijalankan.</li>
+<li><code>ALTER TABLE ... MODIFY/CHANGE</code> dan menambah constraint lewat ALTER belum didukung.</li>
+<li>Manajemen user (<code>CREATE USER</code>, <code>GRANT</code>) dan <code>information_schema</code> tidak tersedia.</li>
+<li>Tipe data tidak seketat MySQL: kolom INT masih bisa menerima teks. Mode <code>ONLY_FULL_GROUP_BY</code> tidak ditegakkan.</li>
+<li>Keluaran <code>EXPLAIN</code> berupa rencana eksekusi SQLite, bukan tabel EXPLAIN MySQL.</li>
+<li>Query yang berjalan lebih dari 8 detik dihentikan otomatis.</li>
+</ul>
+<h2>Tips untuk kelas</h2>
+<ul>
+<li>Bagikan tautan langsung ke satu materi dengan menambahkan <code>#id</code> di akhir alamat, misalnya <code>#join</code>, <code>#groupby</code>, <code>#window</code>, atau <code>#tantangan</code>.</li>
+<li>Progres latihan, isi editor, riwayat, dan database tersimpan otomatis di browser mahasiswa, tidak terkirim ke mana pun. Ganti perangkat berarti mulai dari awal.</li>
+<li>Latihan dinilai dengan membandingkan <b>hasil query</b> pada database yang masih baru, bukan teks query-nya. Jadi cara penulisan yang berbeda tetap dianggap benar.</li>
+<li>Tombol <b>Reset database</b> mengembalikan data awal kapan saja.</li>
+<li>Untuk stored procedure dan hak akses, minta mahasiswa memasang MySQL sungguhan (XAMPP, Laragon, atau MySQL Community Server + Workbench).</li>
+</ul>
+</template>
+<script type="text/plain" id="seed-src">CREATE TABLE kategori (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nama VARCHAR(50) COLLATE NOCASE NOT NULL UNIQUE
+);
+CREATE TABLE produk (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nama VARCHAR(100) COLLATE NOCASE NOT NULL,
+  kategori_id INT REFERENCES kategori(id),
+  harga INT NOT NULL CHECK (harga >= 0),
+  stok INT NOT NULL DEFAULT 0
+);
+CREATE TABLE pelanggan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nama VARCHAR(100) COLLATE NOCASE NOT NULL,
+  email VARCHAR(100) COLLATE NOCASE UNIQUE,
+  kota VARCHAR(50) COLLATE NOCASE,
+  tanggal_daftar DATE NOT NULL
+);
+CREATE TABLE pegawai (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nama VARCHAR(100) COLLATE NOCASE NOT NULL,
+  jabatan VARCHAR(50) COLLATE NOCASE NOT NULL,
+  gaji INT NOT NULL,
+  atasan_id INT REFERENCES pegawai(id),
+  kota VARCHAR(50) COLLATE NOCASE,
+  tanggal_masuk DATE NOT NULL
+);
+CREATE TABLE pesanan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  pelanggan_id INT NOT NULL REFERENCES pelanggan(id),
+  pegawai_id INT REFERENCES pegawai(id),
+  tanggal DATE NOT NULL,
+  status VARCHAR(20) COLLATE NOCASE NOT NULL DEFAULT 'diproses'
+);
+CREATE TABLE detail_pesanan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  pesanan_id INT NOT NULL REFERENCES pesanan(id) ON DELETE CASCADE,
+  produk_id INT NOT NULL REFERENCES produk(id),
+  jumlah INT NOT NULL CHECK (jumlah > 0),
+  harga_satuan INT NOT NULL
+);
+INSERT INTO kategori (nama) VALUES
+('Elektronik'),
+('Fashion'),
+('Makanan & Minuman'),
+('Buku'),
+('Olahraga'),
+('Rumah Tangga'),
+('Mainan');
+INSERT INTO produk (nama,kategori_id,harga,stok) VALUES
+('Laptop Asus Vivobook 14',1,7500000,12),
+('Mouse Wireless Logitech',1,185000,80),
+('Headphone Sony WH-CH520',1,650000,25),
+('Smartphone Samsung A15',1,2800000,18),
+('Flashdisk 64GB',1,95000,150),
+('Kaos Polos Katun',2,75000,200),
+('Kemeja Batik Pria',2,245000,40),
+('Sepatu Sneakers Wanita',2,410000,25),
+('Jaket Hoodie',2,185000,60),
+('Kopi Arabika Gayo 250g',3,85000,120),
+('Teh Hijau Celup',3,25000,300),
+('Keripik Singkong Pedas',3,15000,0),
+('Madu Hutan 500ml',3,120000,45),
+('Buku Belajar SQL',4,98000,35),
+('Novel Laskar Pelangi',4,89000,50),
+('Kamus Inggris-Indonesia',4,150000,8),
+('Matras Yoga',5,175000,22),
+('Dumbbell 5kg',5,210000,15),
+('Sepatu Lari Pria',5,520000,30),
+('Sepatu Futsal',5,365000,3),
+('Rice Cooker Miyako',6,320000,14),
+('Set Panci Stainless',6,455000,6),
+('Lampu LED 12W',NULL,35000,90);
+INSERT INTO pelanggan (nama,email,kota,tanggal_daftar) VALUES
+('Budi Santoso','budi@mail.com','Jakarta','2023-01-15'),
+('Siti Aminah','siti.aminah@mail.com','Bandung','2023-02-03'),
+('Andi Wijaya','andi.w@mail.com','Surabaya','2023-03-21'),
+('Dewi Lestari','dewi.l@mail.com','Yogyakarta','2023-04-10'),
+('Rizky Pratama',NULL,'Jakarta','2023-05-05'),
+('Putri Ayu','putri.ayu@mail.com','Bandung','2023-06-18'),
+('Fajar Nugroho','fajar.n@mail.com','Semarang','2023-07-22'),
+('Rina Kartika','rina.k@mail.com','Jakarta','2023-08-30'),
+('Agus Salim',NULL,'Medan','2023-09-12'),
+('Maya Sari','maya.sari@mail.com','Surabaya','2023-10-01'),
+('Hendra Gunawan','hendra.g@mail.com','Makassar','2023-11-11'),
+('Lina Marlina','lina.m@mail.com','Bandung','2024-01-08'),
+('Yoga Prasetyo','yoga.p@mail.com','Yogyakarta','2024-02-14'),
+('Nur Halimah',NULL,'Jakarta','2024-03-03'),
+('Bayu Saputra','bayu.s@mail.com','Denpasar','2024-04-20');
+INSERT INTO pegawai (nama,jabatan,gaji,atasan_id,kota,tanggal_masuk) VALUES
+('Hartono','Direktur',25000000,NULL,'Jakarta','2018-01-02'),
+('Sri Wahyuni','Manajer Penjualan',15000000,1,'Jakarta','2019-03-01'),
+('Bambang Susilo','Manajer Gudang',14000000,1,'Bekasi','2019-06-15'),
+('Ratna Dewi','Supervisor CS',9000000,2,'Jakarta','2020-02-10'),
+('Dimas Aditya','Staf Penjualan',6500000,2,'Bandung','2021-05-03'),
+('Eka Putri','Staf Penjualan',6200000,2,'Surabaya','2022-01-17'),
+('Joko Widodo','Staf Gudang',5500000,3,'Bekasi','2021-08-09'),
+('Wulan Sari','Staf CS',5800000,4,'Jakarta','2022-09-01'),
+('Tono Hartanto','Staf Gudang',5200000,3,'Bekasi','2023-02-20'),
+('Indah Permata','Staf CS',5600000,4,'Depok','2023-07-03');
+INSERT INTO pesanan (pelanggan_id,pegawai_id,tanggal,status) VALUES
+(1,5,'2024-01-01','selesai'),
+(6,5,'2024-01-03','selesai'),
+(2,5,'2024-01-08','selesai'),
+(6,2,'2024-01-17','selesai'),
+(1,6,'2024-01-21','selesai'),
+(8,2,'2024-01-22','selesai'),
+(8,2,'2024-02-07','selesai'),
+(10,5,'2024-02-09','dibatalkan'),
+(2,5,'2024-02-11','selesai'),
+(2,2,'2024-02-14','selesai'),
+(10,6,'2024-02-25','selesai'),
+(1,6,'2024-03-13','selesai'),
+(1,6,'2024-03-13','selesai'),
+(2,5,'2024-03-20','selesai'),
+(4,5,'2024-03-24','selesai'),
+(3,5,'2024-03-25','selesai'),
+(7,6,'2024-04-02','selesai'),
+(11,5,'2024-04-03','selesai'),
+(3,5,'2024-04-06','dibatalkan'),
+(2,6,'2024-04-13','selesai'),
+(2,5,'2024-04-19','selesai'),
+(6,6,'2024-04-27','selesai'),
+(8,5,'2024-05-08','selesai'),
+(2,2,'2024-05-13','selesai'),
+(6,2,'2024-05-20','selesai'),
+(2,5,'2024-05-22','selesai'),
+(2,6,'2024-05-24','dikirim'),
+(7,6,'2024-06-07','dikirim'),
+(10,6,'2024-06-08','dikirim'),
+(2,5,'2024-06-13','diproses'),
+(12,6,'2024-06-19','diproses'),
+(4,6,'2024-06-21','diproses');
+INSERT INTO detail_pesanan (pesanan_id,produk_id,jumlah,harga_satuan) VALUES
+(1,14,2,98000),
+(2,14,2,98000),
+(2,19,1,520000),
+(2,13,1,120000),
+(3,16,1,150000),
+(3,3,1,650000),
+(3,2,1,185000),
+(4,20,3,365000),
+(4,3,3,650000),
+(5,15,1,89000),
+(5,17,1,175000),
+(5,9,2,185000),
+(6,4,1,2800000),
+(6,10,3,85000),
+(7,15,1,89000),
+(8,17,1,175000),
+(8,6,2,75000),
+(9,20,2,365000),
+(9,7,1,245000),
+(9,5,1,95000),
+(10,14,1,98000),
+(10,16,2,150000),
+(10,1,1,7500000),
+(11,8,1,410000),
+(11,2,1,185000),
+(12,16,1,150000),
+(13,5,1,95000),
+(13,22,2,455000),
+(13,16,3,150000),
+(14,18,1,210000),
+(15,13,2,120000),
+(15,22,3,455000),
+(16,15,1,89000),
+(16,4,1,2800000),
+(16,8,1,410000),
+(17,1,1,7500000),
+(17,19,1,520000),
+(18,8,1,410000),
+(18,1,1,7500000),
+(18,3,1,650000),
+(19,2,2,185000),
+(20,17,1,175000),
+(21,14,1,98000),
+(21,16,1,150000),
+(22,19,3,520000),
+(22,16,3,150000),
+(22,8,1,410000),
+(23,4,1,2800000),
+(24,12,3,15000),
+(24,14,3,98000),
+(25,22,1,455000),
+(26,13,2,120000),
+(27,8,1,410000),
+(28,18,3,210000),
+(29,14,1,98000),
+(30,15,1,89000),
+(30,8,3,410000),
+(31,4,1,2800000),
+(31,2,1,185000),
+(31,21,1,320000),
+(32,6,3,75000);</script>
+<script type="text/plain" id="engine-src">/* ===== Mesin SQL: SQLite (sql.js) + lapisan kompatibilitas MySQL ===== */
+const DB_NAME = 'toko_db';
+
+/* ---------- Fungsi gaya MySQL ---------- */
+function pad(n, w) { n = String(n); while (n.length < (w || 2)) n = '0' + n; return n; }
+function parseD(s) {
+  if (s == null) return null;
+  if (typeof s === 'number') { const t = String(s); if (/^\d{8}$/.test(t)) s = t.slice(0, 4) + '-' + t.slice(4, 6) + '-' + t.slice(6); else return null; }
+  const m = String(s).match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (!m) return null;
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)));
+}
+function hasTime(s) { return /\d{1,2}:\d{2}/.test(String(s)); }
+function fmtDate(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+function fmtDT(d) { return fmtDate(d) + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()); }
+function nowLocal() { const n = new Date(); return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate(), n.getHours(), n.getMinutes(), n.getSeconds())); }
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function addInterval(d, n, unit) {
+  d = new Date(d.getTime()); n = Number(n); unit = String(unit).toUpperCase();
+  if (unit === 'DAY') d.setUTCDate(d.getUTCDate() + n);
+  else if (unit === 'WEEK') d.setUTCDate(d.getUTCDate() + 7 * n);
+  else if (unit === 'MONTH' || unit === 'QUARTER' || unit === 'YEAR') {
+    const months = unit === 'MONTH' ? n : unit === 'QUARTER' ? 3 * n : 12 * n;
+    const day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + months);
+    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    d.setUTCDate(Math.min(day, last));
+  } else if (unit === 'HOUR') d.setUTCHours(d.getUTCHours() + n);
+  else if (unit === 'MINUTE') d.setUTCMinutes(d.getUTCMinutes() + n);
+  else if (unit === 'SECOND') d.setUTCSeconds(d.getUTCSeconds() + n);
+  return d;
+}
+function dateMath(s, iv, sign) {
+  const d = parseD(s); if (!d || iv == null) return null;
+  let n = iv, unit = 'DAY';
+  const m = String(iv).match(/^§(-?[\d.]+)§(\w+)$/);
+  if (m) { n = +m[1]; unit = m[2]; }
+  const r = addInterval(d, sign * n, unit);
+  return (hasTime(s) || /HOUR|MINUTE|SECOND/.test(unit)) ? fmtDT(r) : fmtDate(r);
+}
+function dateFormat(s, f) {
+  const d = parseD(s); if (!d || f == null) return null;
+  const map = {
+    Y: () => d.getUTCFullYear(), y: () => pad(d.getUTCFullYear() % 100), m: () => pad(d.getUTCMonth() + 1), c: () => d.getUTCMonth() + 1,
+    d: () => pad(d.getUTCDate()), e: () => d.getUTCDate(), H: () => pad(d.getUTCHours()), h: () => pad((d.getUTCHours() % 12) || 12),
+    i: () => pad(d.getUTCMinutes()), s: () => pad(d.getUTCSeconds()), S: () => pad(d.getUTCSeconds()), p: () => d.getUTCHours() < 12 ? 'AM' : 'PM',
+    M: () => MONTHS[d.getUTCMonth()], b: () => MONTHS[d.getUTCMonth()].slice(0, 3), W: () => DAYS[d.getUTCDay()], a: () => DAYS[d.getUTCDay()].slice(0, 3),
+    j: () => pad(Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5) + 1, 3), '%': () => '%'
+  };
+  return String(f).replace(/%(.)/g, (a, k) => map[k] ? map[k]() : k);
+}
+const isNull = v => v === null || v === undefined;
+const N = v => isNull(v) ? null : Number(v);
+const S = v => isNull(v) ? null : String(v);
+
+const MYSQL_FUNCS = {
+  CONCAT: [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], (...a) => a.some(isNull) ? null : a.map(String).join('')],
+  CONCAT_WS: [[2, 3, 4, 5, 6, 7, 8, 9, 10], (sep, ...a) => isNull(sep) ? null : a.filter(x => !isNull(x)).map(String).join(sep)],
+  LCASE: [[1], s => isNull(s) ? null : String(s).toLowerCase()],
+  UCASE: [[1], s => isNull(s) ? null : String(s).toUpperCase()],
+  LEFT: [[2], (s, n) => isNull(s) || isNull(n) ? null : String(s).slice(0, Math.max(0, n))],
+  RIGHT: [[2], (s, n) => isNull(s) || isNull(n) ? null : (n <= 0 ? '' : String(s).slice(-n))],
+  MID: [[2, 3], (s, p, l) => isNull(s) ? null : String(s).substr(p - 1, l === undefined ? undefined : l)],
+  CHAR_LENGTH: [[1], s => isNull(s) ? null : [...String(s)].length],
+  CHARACTER_LENGTH: [[1], s => isNull(s) ? null : [...String(s)].length],
+  LOCATE: [[2, 3], (sub, s, p) => isNull(sub) || isNull(s) ? null : String(s).indexOf(String(sub), (p || 1) - 1) + 1],
+  LPAD: [[3], (s, n, p) => isNull(s) ? null : (String(s).length >= n ? String(s).slice(0, n) : String(s).padStart(n, p))],
+  RPAD: [[3], (s, n, p) => isNull(s) ? null : (String(s).length >= n ? String(s).slice(0, n) : String(s).padEnd(n, p))],
+  REPEAT: [[2], (s, n) => isNull(s) ? null : String(s).repeat(Math.max(0, n))],
+  REVERSE: [[1], s => isNull(s) ? null : [...String(s)].reverse().join('')],
+  SPACE: [[1], n => ' '.repeat(Math.max(0, n))],
+  SUBSTRING_INDEX: [[3], (s, d, c) => { if (isNull(s)) return null; const p = String(s).split(String(d)); return c >= 0 ? p.slice(0, c).join(d) : p.slice(c).join(d); }],
+  FORMAT: [[2], (n, d) => isNull(n) ? null : Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })],
+  CEIL: [[1], x => isNull(x) ? null : Math.ceil(x)],
+  CEILING: [[1], x => isNull(x) ? null : Math.ceil(x)],
+  FLOOR: [[1], x => isNull(x) ? null : Math.floor(x)],
+  POW: [[2], (a, b) => isNull(a) || isNull(b) ? null : Math.pow(a, b)],
+  POWER: [[2], (a, b) => isNull(a) || isNull(b) ? null : Math.pow(a, b)],
+  SQRT: [[1], x => isNull(x) || x < 0 ? null : Math.sqrt(x)],
+  MOD: [[2], (a, b) => isNull(a) || isNull(b) || +b === 0 ? null : a % b],
+  TRUNCATE: [[2], (x, d) => isNull(x) ? null : Math.trunc(x * Math.pow(10, d)) / Math.pow(10, d)],
+  PI: [[0], () => Math.PI],
+  RAND: [[0, 1], () => Math.random()],
+  GREATEST: [[2, 3, 4, 5, 6], (...a) => a.some(isNull) ? null : a.reduce((x, y) => (y > x ? y : x))],
+  LEAST: [[2, 3, 4, 5, 6], (...a) => a.some(isNull) ? null : a.reduce((x, y) => (y < x ? y : x))],
+  ISNULL: [[1], x => isNull(x) ? 1 : 0],
+  DATABASE: [[0], () => DB_NAME],
+  SCHEMA: [[0], () => DB_NAME],
+  VERSION: [[0], () => '8.0-sandbox'],
+  USER: [[0], () => 'mahasiswa@localhost'],
+  CURRENT_USER: [[0], () => 'mahasiswa@localhost'],
+  NOW: [[0], () => fmtDT(nowLocal())],
+  SYSDATE: [[0], () => fmtDT(nowLocal())],
+  CURDATE: [[0], () => fmtDate(nowLocal())],
+  CURTIME: [[0], () => fmtDT(nowLocal()).slice(11)],
+  YEAR: [[1], s => { const d = parseD(s); return d ? d.getUTCFullYear() : null; }],
+  MONTH: [[1], s => { const d = parseD(s); return d ? d.getUTCMonth() + 1 : null; }],
+  DAY: [[1], s => { const d = parseD(s); return d ? d.getUTCDate() : null; }],
+  DAYOFMONTH: [[1], s => { const d = parseD(s); return d ? d.getUTCDate() : null; }],
+  HOUR: [[1], s => { const d = parseD(s); return d ? d.getUTCHours() : null; }],
+  MINUTE: [[1], s => { const d = parseD(s); return d ? d.getUTCMinutes() : null; }],
+  SECOND: [[1], s => { const d = parseD(s); return d ? d.getUTCSeconds() : null; }],
+  QUARTER: [[1], s => { const d = parseD(s); return d ? Math.floor(d.getUTCMonth() / 3) + 1 : null; }],
+  DAYOFWEEK: [[1], s => { const d = parseD(s); return d ? d.getUTCDay() + 1 : null; }],
+  WEEKDAY: [[1], s => { const d = parseD(s); return d ? (d.getUTCDay() + 6) % 7 : null; }],
+  DAYOFYEAR: [[1], s => { const d = parseD(s); return d ? Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5) + 1 : null; }],
+  DAYNAME: [[1], s => { const d = parseD(s); return d ? DAYS[d.getUTCDay()] : null; }],
+  MONTHNAME: [[1], s => { const d = parseD(s); return d ? MONTHS[d.getUTCMonth()] : null; }],
+  LAST_DAY: [[1], s => { const d = parseD(s); return d ? fmtDate(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))) : null; }],
+  DATEDIFF: [[2], (a, b) => { const x = parseD(a), y = parseD(b); if (!x || !y) return null; return Math.round((Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()) - Date.UTC(y.getUTCFullYear(), y.getUTCMonth(), y.getUTCDate())) / 864e5); }],
+  TIMESTAMPDIFF: [[3], (u, a, b) => {
+    const x = parseD(a), y = parseD(b); if (!x || !y) return null; u = String(u).toUpperCase();
+    const ms = y - x;
+    if (u === 'SECOND') return Math.trunc(ms / 1e3); if (u === 'MINUTE') return Math.trunc(ms / 6e4); if (u === 'HOUR') return Math.trunc(ms / 36e5);
+    if (u === 'DAY') return Math.trunc(ms / 864e5); if (u === 'WEEK') return Math.trunc(ms / 6048e5);
+    let mo = (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth());
+    if (mo > 0 && addInterval(x, mo, 'MONTH') > y) mo--; else if (mo < 0 && addInterval(x, mo, 'MONTH') < y) mo++;
+    if (u === 'MONTH') return mo; if (u === 'QUARTER') return Math.trunc(mo / 3); if (u === 'YEAR') return Math.trunc(mo / 12); return null;
+  }],
+  EXTRACT_: [[2], (u, s) => { const d = parseD(s); if (!d) return null; u = String(u).toUpperCase(); return { YEAR: d.getUTCFullYear(), MONTH: d.getUTCMonth() + 1, DAY: d.getUTCDate(), HOUR: d.getUTCHours(), MINUTE: d.getUTCMinutes(), SECOND: d.getUTCSeconds(), QUARTER: Math.floor(d.getUTCMonth() / 3) + 1 }[u] ?? null; }],
+  INTERVAL_: [[2], (n, u) => isNull(n) ? null : '§' + n + '§' + String(u).toUpperCase()],
+  DATE_ADD: [[2], (s, iv) => dateMath(s, iv, 1)],
+  ADDDATE: [[2], (s, iv) => dateMath(s, iv, 1)],
+  DATE_SUB: [[2], (s, iv) => dateMath(s, iv, -1)],
+  SUBDATE: [[2], (s, iv) => dateMath(s, iv, -1)],
+  DATE_FORMAT: [[2], dateFormat],
+  STR_TO_DATE: [[2], (s) => { const d = parseD(s); return d ? fmtDate(d) : null; }],
+  REGEXP: [[2], (re, s) => { if (isNull(re) || isNull(s)) return null; try { return new RegExp(String(re), 'i').test(String(s)) ? 1 : 0; } catch (e) { return 0; } }]
+};
+
+const FN_NAMES = Object.keys(MYSQL_FUNCS).filter(n => n !== 'REGEXP');
+const FN_RE = new RegExp('\\b(' + FN_NAMES.join('|') + ')\\s*\\(\\s*(\\))?', 'gi');
+function dispatch(name, ...args) {
+  const key = String(name).toUpperCase(); const f = MYSQL_FUNCS[key];
+  if (!f) throw new Error('no such function: ' + name);
+  if (!f[0].includes(args.length)) throw new Error('wrong number of arguments to function ' + key + '()');
+  return f[1](...args);
+}
+function registerAll(driver) {
+  driver.define('__my', -1, dispatch);
+  driver.define('regexp', 2, MYSQL_FUNCS.REGEXP[1]);
+}
+
+/* ---------- Pemisah pernyataan (paham DELIMITER, string, komentar, BEGIN...END) ---------- */
+function splitStatements(text) {
+  const out = []; let buf = ''; let delim = ';'; let i = 0; const n = text.length; let depth = 0; let word = '';
+  const isTrig = () => /^\s*CREATE\s+(?:DEFINER\s*=\s*\S+\s+)?TRIGGER\b/i.test(buf);
+  const endWord = () => {
+    if (!word) return; const w = word.toUpperCase(); word = '';
+    if (!isTrig()) return;
+    if (w === 'BEGIN' || w === 'CASE') depth++; else if (w === 'END' && depth > 0) depth--;
+  };
+  const push = () => { endWord(); const t = buf.trim(); if (t) out.push(t); buf = ''; depth = 0; };
+  while (i < n) {
+    if (!buf.trim()) {
+      const m = text.slice(i).match(/^\s*DELIMITER[ \t]+(\S+)[^\n]*(\n|$)/i);
+      if (m) { delim = m[1]; i += m[0].length; buf = ''; continue; }
+    }
+    const c = text[i], c2 = text.substr(i, 2);
+    if (c === "'" || c === '"' || c === '`') {
+      endWord(); let j = i + 1;
+      while (j < n) {
+        if (text[j] === '\\' && c !== '`') { j += 2; continue; }
+        if (text[j] === c) { if (text[j + 1] === c) { j += 2; continue; } break; }
+        j++;
+      }
+      buf += text.slice(i, j + 1); i = j + 1; continue;
+    }
+    if (c2 === '--' && (/\s/.test(text[i + 2] || '\n') || i + 2 >= n) || c === '#') {
+      endWord(); const j = text.indexOf('\n', i); buf += ' '; i = j < 0 ? n : j; continue;
+    }
+    if (c2 === '/*') { endWord(); const j = text.indexOf('*/', i + 2); buf += ' '; i = j < 0 ? n : j + 2; continue; }
+    if (text.startsWith(delim, i)) { endWord(); if (delim !== ';' || depth === 0) { push(); i += delim.length; continue; } }
+    if (/[A-Za-z_]/.test(c)) word += c; else endWord();
+    buf += c; i++;
+  }
+  push();
+  return out;
+}
+
+/* ---------- Pelindung string: tokenisasi literal ---------- */
+function protect(stmt) {
+  const lits = []; let code = ''; let i = 0; const n = stmt.length;
+  while (i < n) {
+    const c = stmt[i];
+    if (c === "'" || c === '"') {
+      let j = i + 1, val = '';
+      while (j < n) {
+        const ch = stmt[j];
+        if (ch === '\\' && j + 1 < n) {
+          const e = stmt[j + 1]; val += ({ n: '\n', t: '\t', r: '\r', 0: '\0', '%': '\\%', _: '\\_' })[e] ?? e; j += 2; continue;
+        }
+        if (ch === c) { if (stmt[j + 1] === c) { val += c; j += 2; continue; } break; }
+        val += ch; j++;
+      }
+      lits.push("'" + val.replace(/'/g, "''") + "'"); code += '\u0001' + (lits.length - 1) + '\u0001'; i = j + 1; continue;
+    }
+    if (c === '`') {
+      const j = stmt.indexOf('`', i + 1); const end = j < 0 ? n : j;
+      lits.push('"' + stmt.slice(i + 1, end).replace(/"/g, '""') + '"'); code += '\u0002' + (lits.length - 1) + '\u0002'; i = end + 1; continue;
+    }
+    code += c; i++;
+  }
+  return { code, lits };
+}
+function restore(code, lits) { return code.replace(/[\u0001\u0002](\d+)[\u0001\u0002]/g, (m, k) => lits[+k]); }
+function identName(tok, lits) {
+  const m = tok.match(/^\u0002(\d+)\u0002$/); if (m) return lits[+m[1]].slice(1, -1).replace(/""/g, '"');
+  return tok.replace(/^.*\./, '');
+}
+const ID = '(?:\\u0002\\d+\\u0002|[A-Za-z_][\\w$]*)';
+
+/* ---------- Nama kolom & DDL ditampilkan kembali dalam gaya MySQL ---------- */
+function prettyCol(c) {
+  return String(c).replace(/__my\('(\w+)'\)/g, '$1()').replace(/__my\('(\w+)',\s*/g, '$1(').replace(/\*1\.0\//g, '/').replace(/INTERVAL_\(([^,]+),\s*'(\w+)'\)/g, 'INTERVAL $1 $2').replace(/\bIIF\(/g, 'IF(')
+    .replace(/EXTRACT_\('(\w+)',\s*/g, 'EXTRACT($1 FROM ').replace(/TIMESTAMPDIFF\('(\w+)',/g, 'TIMESTAMPDIFF($1,').replace(/last_insert_rowid\(\)/g, 'LAST_INSERT_ID()');
+}
+function prettyDDL(sql) {
+  return String(sql || '').replace(/__my\('(\w+)'\)/g, '$1()').replace(/__my\('(\w+)',\s*/g, '$1(').replace(/\s+COLLATE\s+NOCASE/gi, '').replace(/INTEGER PRIMARY KEY AUTOINCREMENT/gi, 'INT NOT NULL AUTO_INCREMENT PRIMARY KEY').replace(/\*1\.0\//g, '/')
+    .replace(/INTERVAL_\(([^,]+),\s*'(\w+)'\)/g, 'INTERVAL $1 $2').replace(/\bIIF\(/g, 'IF(').replace(/^(CREATE TABLE[\s\S]*\))\s*$/, '$1 ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+}
+
+/* ---------- Pesan error bergaya MySQL + petunjuk Bahasa Indonesia ---------- */
+function mysqlError(msg) {
+  msg = String(msg && msg.message || msg).replace(/^Error:\s*/, '');
+  let m;
+  const R = (code, state, text, hint) => ({ code, text: `ERROR ${code} (${state}): ${text}`, hint, raw: msg });
+  if ((m = msg.match(/no such table: (?:main\.)?(\S+)/))) return R(1146, '42S02', `Table '${DB_NAME}.${m[1]}' doesn't exist`, `Tabel "${m[1]}" tidak ada. Cek ejaannya, atau jalankan SHOW TABLES; untuk melihat daftar tabel.`);
+  if ((m = msg.match(/no such column: (\S+)/))) return R(1054, '42S22', `Unknown column '${m[1]}' in 'field list'`, `Kolom "${m[1]}" tidak ditemukan. Jalankan DESCRIBE nama_tabel; untuk melihat kolom yang ada. Ingat: teks harus diapit tanda kutip, misalnya 'Jakarta'.`);
+  if ((m = msg.match(/ambiguous column name: (\S+)/))) return R(1052, '23000', `Column '${m[1]}' in field list is ambiguous`, `Kolom "${m[1]}" ada di lebih dari satu tabel. Tulis lengkap dengan nama/alias tabel, misalnya p.${m[1].replace(/^.*\./, '')}.`);
+  if ((m = msg.match(/near "([^"]*)": syntax error/))) return R(1064, '42000', `You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '${m[1]}'`, `Ada salah ketik di dekat "${m[1]}". Periksa koma, tanda kurung, tanda kutip, dan urutan klausa (SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY → LIMIT).`);
+  if (/incomplete input/.test(msg)) return R(1064, '42000', `You have an error in your SQL syntax; query is incomplete`, 'Perintah belum lengkap. Mungkin ada tanda kurung atau tanda kutip yang belum ditutup.');
+  if ((m = msg.match(/UNIQUE constraint failed: (\S+)/))) return R(1062, '23000', `Duplicate entry for key '${m[1]}'`, `Nilai untuk ${m[1]} sudah dipakai baris lain, padahal kolom ini harus unik (PRIMARY KEY/UNIQUE).`);
+  if ((m = msg.match(/NOT NULL constraint failed: (\S+)/))) return R(1048, '23000', `Column '${m[1].replace(/^.*\./, '')}' cannot be null`, `Kolom ${m[1]} wajib diisi (NOT NULL).`);
+  if (/FOREIGN KEY constraint failed/.test(msg)) return R(1452, '23000', 'Cannot add, update or delete a row: a foreign key constraint fails', 'Aksi ini melanggar relasi antartabel (FOREIGN KEY): id yang dirujuk tidak ada, atau baris ini masih dirujuk tabel lain.');
+  if ((m = msg.match(/CHECK constraint failed: (.*)/))) return R(3819, 'HY000', `Check constraint '${m[1]}' is violated.`, 'Nilai yang dimasukkan tidak memenuhi aturan CHECK pada tabel.');
+  if ((m = msg.match(/(?:table|view) "?([^"\s]+)"? already exists/))) return R(1050, '42S01', `Table '${m[1]}' already exists`, `Tabel/view "${m[1]}" sudah ada. Pakai CREATE TABLE IF NOT EXISTS, atau DROP dulu.`);
+  if ((m = msg.match(/index (\S+) already exists/))) return R(1061, '42000', `Duplicate key name '${m[1]}'`, `Index "${m[1]}" sudah ada.`);
+  if ((m = msg.match(/no such function: (\S+)/))) return R(1305, '42000', `FUNCTION ${DB_NAME}.${m[1]} does not exist`, `Fungsi ${m[1]}() tidak dikenal. Cek ejaannya, atau lihat daftar fungsi di materi "Fungsi bawaan".`);
+  if ((m = msg.match(/wrong number of arguments to function (\S+)/))) return R(1582, '42000', `Incorrect parameter count in the call to native function '${m[1].replace(/\(\)$/, '')}'`, 'Jumlah argumen fungsi tidak sesuai.');
+  if ((m = msg.match(/misuse of aggregate(?: function)?:? ?(\S*)/))) return R(1111, 'HY000', 'Invalid use of group function', 'Fungsi agregat (COUNT, SUM, AVG, ...) tidak boleh dipakai di WHERE. Gunakan HAVING setelah GROUP BY.');
+  if (/no such savepoint/.test(msg)) return R(1305, '42000', 'SAVEPOINT does not exist', 'Savepoint dengan nama itu belum dibuat.');
+  if (/has no column named (\S+)/.test(msg)) { m = msg.match(/table (\S+) has no column named (\S+)/); return R(1054, '42S22', `Unknown column '${m ? m[2] : ''}' in 'field list'`, 'Kolom yang disebut di INSERT tidak ada di tabel.'); }
+  if ((m = msg.match(/Cannot add a (UNIQUE|PRIMARY KEY) column/))) return { code: 1235, text: `ERROR 1235 (42000): Adding a ${m[1]} column with ALTER TABLE is not supported in the sandbox`, hint: `Sandbox belum bisa menambah kolom ${m[1]} lewat ALTER TABLE. Tambahkan kolom biasa dulu, lalu buat index unik: CREATE UNIQUE INDEX nama_index ON tabel (kolom);` };
+  if (/Cannot add a column with non-constant default/.test(msg)) return { code: 1235, text: 'ERROR 1235 (42000): Adding a column with a non-constant DEFAULT is not supported in the sandbox', hint: 'Di sandbox, kolom baru lewat ALTER TABLE hanya boleh punya DEFAULT berupa nilai tetap (bukan CURRENT_TIMESTAMP).' };
+  if ((m = msg.match(/(\d+) values for (\d+) columns/))) return R(1136, '21S01', "Column count doesn't match value count at row 1", `Jumlah nilai (${m[1]}) tidak sama dengan jumlah kolom (${m[2]}).`);
+  if (/SELECTs to the left and right of UNION do not have the same number/.test(msg)) return R(1222, '21000', 'The used SELECT statements have a different number of columns', 'Kedua SELECT dalam UNION harus punya jumlah kolom yang sama.');
+  if (/sub-select returns \d+ columns/.test(msg) || /row value misused/.test(msg)) return R(1241, '21000', 'Operand should contain 1 column(s)', 'Subquery di sini harus mengembalikan tepat satu kolom.');
+  if (/circular reference|recursive reference/.test(msg)) return R(3577, 'HY000', 'In recursive query block of Recursive Common Table Expression, the recursive table must be referenced only once', 'Periksa bagian rekursif CTE.');
+  return R(1105, 'HY000', msg, null);
+}
+class SandboxError extends Error { constructor(m, code) { super(m); this.sandbox = { code: code || 1235, text: `ERROR ${code || 1235} (42000): This version of MySQL doesn't yet support this statement in the sandbox`, hint: m }; } }
+
+/* ---------- Mesin ---------- */
+class SqlEngine {
+  constructor(driver) {
+    this.d = driver; this.vars = {}; this.inTx = false; this.maxRows = 2000;
+    registerAll(driver);
+    driver.query('PRAGMA foreign_keys = ON');
+  }
+  q(sql) { return this.d.query(sql, this.maxRows); }
+  reinit() { registerAll(this.d); this.d.query('PRAGMA foreign_keys = ON'); }
+  tables(includeViews) {
+    return this.q(`SELECT name, type FROM sqlite_master WHERE type IN ('table'${includeViews ? ",'view'" : ''}) AND name NOT LIKE 'sqlite_%' ORDER BY name`).rows;
+  }
+  describe(t) {
+    const exists = this.q(`SELECT sql, type FROM sqlite_master WHERE name = '${t.replace(/'/g, "''")}' AND type IN ('table','view')`).rows[0];
+    if (!exists) throw new Error('no such table: ' + t);
+    const info = this.q(`PRAGMA table_info("${t.replace(/"/g, '""')}")`).rows;
+    const fks = this.q(`PRAGMA foreign_key_list("${t.replace(/"/g, '""')}")`).rows.map(r => r[3]);
+    const uniq = new Set(), mul = new Set();
+    for (const ix of this.q(`PRAGMA index_list("${t.replace(/"/g, '""')}")`).rows) {
+      const cols = this.q(`PRAGMA index_info("${String(ix[1]).replace(/"/g, '""')}")`).rows.map(r => r[2]);
+      if (ix[2] && cols.length === 1 && ix[3] !== 'pk') uniq.add(cols[0]); else if (cols[0]) mul.add(cols[0]);
+    }
+    const auto = /AUTOINCREMENT/i.test(exists[0] || '');
+    const rows = info.map(r => {
+      const [, name, type, notnull, dflt, pk] = r;
+      let ty = String(type || '').replace(/\s*COLLATE\s+\w+/i, '').toLowerCase();
+      if (ty === 'integer') ty = 'int';
+      const key = pk ? 'PRI' : uniq.has(name) ? 'UNI' : (fks.includes(name) || mul.has(name)) ? 'MUL' : '';
+      const extra = pk && auto && /int/.test(ty) ? 'auto_increment' : (dflt && /CURRENT_TIMESTAMP/i.test(dflt) ? 'DEFAULT_GENERATED' : '');
+      let d = dflt; if (typeof d === 'string') d = d.replace(/^'(.*)'$/, '$1');
+      return [name, ty, (notnull || pk) ? 'NO' : 'YES', key, d === undefined ? null : d, extra];
+    });
+    return { columns: ['Field', 'Type', 'Null', 'Key', 'Default', 'Extra'], rows };
+  }
+  literal(v) { return v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : "'" + String(v).replace(/'/g, "''") + "'"; }
+
+  /* Ubah satu pernyataan MySQL → daftar aksi */
+  translate(stmt) {
+    let { code, lits } = protect(stmt);
+    code = code.replace(/\s+/g, ' ').trim();
+    const L = (s) => restore(s, lits);
+    const nameOf = (tok) => identName(tok, lits);
+    let m;
+    // variabel sistem & pengguna
+    code = code.replace(/@@(?:session\.|global\.)?(\w+)/gi, (a, v) => { const k = v.toLowerCase(); return k === 'version' ? "'8.0-sandbox'" : k === 'autocommit' ? (this.inTx ? '0' : '1') : 'NULL'; });
+    if ((m = code.match(/^SET\s+(@[\s\S]*)$/i))) return [{ kind: 'setvar', assigns: m[1], lits }];
+    code = code.replace(/@(\w+)/g, (a, v) => this.literal(this.vars[v.toLowerCase()]));
+
+    // perintah khusus
+    if (/^USE\s+/i.test(code)) { const db = nameOf(code.split(/\s+/)[1]); return [{ kind: 'info', msg: db.toLowerCase() === DB_NAME ? 'Database changed' : `Sandbox ini hanya punya satu database (${DB_NAME}); tetap memakai ${DB_NAME}.` }]; }
+    if (/^CREATE\s+(DATABASE|SCHEMA)\b/i.test(code)) return [{ kind: 'info', msg: `Query OK, 1 row affected — (sandbox) semua tabel disimpan di ${DB_NAME}, jadi perintah ini disimulasikan saja.` }];
+    if (/^DROP\s+(DATABASE|SCHEMA)\b/i.test(code)) return [{ kind: 'info', msg: 'Disimulasikan saja — di sandbox database tidak bisa dihapus. Pakai tombol "Reset database" untuk kembali ke data awal.' }];
+    if (/^SHOW\s+(DATABASES|SCHEMAS)/i.test(code)) return [{ kind: 'rows', columns: ['Database'], rows: [['information_schema'], [DB_NAME]] }];
+    if ((m = code.match(/^SHOW\s+(FULL\s+)?TABLES\b(?:\s+(?:FROM|IN)\s+\S+)?(?:\s+LIKE\s+(\u0001\d+\u0001))?$/i))) {
+      let rows = this.tables(true);
+      if (m[2]) { const pat = L(m[2]).slice(1, -1).replace(/''/g, "'"); const re = new RegExp('^' + pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', 'i'); rows = rows.filter(r => re.test(r[0])); }
+      return [{ kind: 'rows', columns: m[1] ? ['Tables_in_' + DB_NAME, 'Table_type'] : ['Tables_in_' + DB_NAME], rows: rows.map(r => m[1] ? [r[0], r[1] === 'view' ? 'VIEW' : 'BASE TABLE'] : [r[0]]) }];
+    }
+    if ((m = code.match(new RegExp('^(?:DESCRIBE|DESC|EXPLAIN)\\s+(' + ID + '(?:\\.' + ID + ')?)$', 'i'))) || (m = code.match(new RegExp('^SHOW\\s+(?:FULL\\s+)?(?:COLUMNS|FIELDS)\\s+(?:FROM|IN)\\s+(' + ID + ')(?:\\s+(?:FROM|IN)\\s+\\S+)?$', 'i'))))
+      return [{ kind: 'rows', ...this.describe(nameOf(m[1].replace(/^[^.]*\.(?=.)/, ''))) }];
+    if ((m = code.match(new RegExp('^SHOW\\s+CREATE\\s+(TABLE|VIEW)\\s+(' + ID + ')$', 'i')))) {
+      const t = nameOf(m[2]); const r = this.q(`SELECT sql FROM sqlite_master WHERE name='${t.replace(/'/g, "''")}'`).rows[0];
+      if (!r) throw new Error('no such table: ' + t);
+      return [{ kind: 'rows', columns: [m[1].toUpperCase() === 'VIEW' ? 'View' : 'Table', 'Create ' + (m[1].toUpperCase() === 'VIEW' ? 'View' : 'Table')], rows: [[t, prettyDDL(r[0])]] }];
+    }
+    if ((m = code.match(new RegExp('^SHOW\\s+(?:INDEX|INDEXES|KEYS)\\s+(?:FROM|IN)\\s+(' + ID + ')$', 'i')))) {
+      const t = nameOf(m[1]); this.describe(t); const rows = [];
+      const pk = this.q(`PRAGMA table_info("${t}")`).rows.filter(r => r[5]).map(r => r[1]);
+      pk.forEach((c, i) => rows.push([t, 0, 'PRIMARY', i + 1, c]));
+      for (const ix of this.q(`PRAGMA index_list("${t}")`).rows) {
+        if (ix[3] === 'pk') continue;
+        const name = String(ix[1]).startsWith('sqlite_autoindex') ? (this.q(`PRAGMA index_info("${ix[1]}")`).rows[0] || [])[2] : ix[1];
+        this.q(`PRAGMA index_info("${ix[1]}")`).rows.forEach(c => rows.push([t, ix[2] ? 0 : 1, name, c[0] + 1, c[2]]));
+      }
+      return [{ kind: 'rows', columns: ['Table', 'Non_unique', 'Key_name', 'Seq_in_index', 'Column_name'], rows }];
+    }
+    if (/^SHOW\s+TRIGGERS/i.test(code)) {
+      const r = this.q(`SELECT name, tbl_name, sql FROM sqlite_master WHERE type='trigger' ORDER BY name`).rows;
+      return [{ kind: 'rows', columns: ['Trigger', 'Table', 'Statement'], rows: r.map(x => [x[0], x[1], prettyDDL(x[2])]) }];
+    }
+    if (/^SHOW\s+(FULL\s+)?PROCESSLIST|^SHOW\s+(GLOBAL\s+|SESSION\s+)?(VARIABLES|STATUS)|^SHOW\s+WARNINGS|^SHOW\s+ENGINES|^SHOW\s+GRANTS/i.test(code))
+      return [{ kind: 'info', msg: 'Perintah administrasi server ini tidak tersedia di sandbox (tidak ada server MySQL sungguhan).' }];
+    if (/^(GRANT|REVOKE|CREATE\s+USER|DROP\s+USER|ALTER\s+USER|FLUSH)\b/i.test(code))
+      throw new SandboxError('Manajemen user & hak akses (GRANT/REVOKE/CREATE USER) butuh server MySQL sungguhan. Sintaksnya ada di materi "Keamanan & hak akses" untuk dipelajari.');
+    if (/^CREATE\s+(DEFINER\s*=\s*\S+\s+)?(PROCEDURE|FUNCTION)\b|^CALL\s|^DROP\s+(PROCEDURE|FUNCTION)\b/i.test(code))
+      throw new SandboxError('Stored procedure & function belum bisa dijalankan di sandbox ini (mesinnya berbasis SQLite). Sintaksnya dijelaskan di materi "Stored procedure" untuk dicoba di MySQL sungguhan.');
+    if (/^(LOCK|UNLOCK)\s+TABLES?/i.test(code)) return [{ kind: 'info', msg: 'Query OK — (sandbox) hanya ada satu pengguna, jadi penguncian tabel tidak diperlukan.' }];
+    if ((m = code.match(/^SET\s+(?:SESSION\s+|GLOBAL\s+)?FOREIGN_KEY_CHECKS\s*=\s*(\d)/i))) return [{ kind: 'exec', sql: 'PRAGMA foreign_keys = ' + (m[1] === '0' ? 'OFF' : 'ON'), label: 'Query OK, 0 rows affected' }];
+    if ((m = code.match(/^SET\s+(?:SESSION\s+)?AUTOCOMMIT\s*=\s*(\d|ON|OFF)/i))) return /^(0|OFF)$/i.test(m[1]) ? [{ kind: 'begin' }] : [{ kind: 'commit' }];
+    if (/^SET\s+(NAMES|CHARACTER|SESSION|GLOBAL|SQL_MODE|TIME_ZONE|TRANSACTION)\b/i.test(code)) return [{ kind: 'info', msg: 'Query OK, 0 rows affected (pengaturan sesi diabaikan di sandbox)' }];
+    if (/^(START\s+TRANSACTION|BEGIN(\s+WORK)?)(\s+READ\s+(ONLY|WRITE))?$/i.test(code)) return [{ kind: 'begin' }];
+    if (/^COMMIT(\s+WORK)?$/i.test(code)) return [{ kind: 'commit' }];
+    if (/^ROLLBACK(\s+WORK)?$/i.test(code)) return [{ kind: 'rollback' }];
+    if ((m = code.match(new RegExp('^TRUNCATE\\s+(?:TABLE\\s+)?(' + ID + ')$', 'i')))) {
+      const t = L(m[1]); return [{ kind: 'exec', sql: `DELETE FROM ${t}`, label: 'Query OK, 0 rows affected' }, { kind: 'exec', sql: `DELETE FROM sqlite_sequence WHERE name = '${nameOf(m[1]).replace(/'/g, "''")}'`, silent: true, optional: true }];
+    }
+    if ((m = code.match(new RegExp('^ALTER\\s+TABLE\\s+(' + ID + ')\\s+(MODIFY|CHANGE)\\b', 'i'))))
+      throw new SandboxError(`ALTER TABLE ... ${m[2].toUpperCase()} belum didukung di sandbox. Alternatif: ALTER TABLE ... RENAME COLUMN lama TO baru; atau ADD COLUMN / DROP COLUMN.`);
+    if ((m = code.match(new RegExp('^ALTER\\s+TABLE\\s+(' + ID + ')\\s+ADD\\s+(UNIQUE\\s+)?(?:INDEX|KEY)\\s+(' + ID + ')\\s*(\\([^)]*\\))$', 'i'))))
+      return [{ kind: 'exec', sql: `CREATE ${m[2] ? 'UNIQUE ' : ''}INDEX ${L(m[3])} ON ${L(m[1])} ${L(m[4])}`, label: 'Query OK, 0 rows affected' }];
+    if ((m = code.match(new RegExp('^DROP\\s+INDEX\\s+(' + ID + ')\\s+ON\\s+' + ID + '$', 'i')))) code = 'DROP INDEX ' + m[1];
+    if ((m = code.match(new RegExp('^ALTER\\s+TABLE\\s+(' + ID + ')\\s+DROP\\s+(?:INDEX|KEY)\\s+(' + ID + ')$', 'i')))) code = 'DROP INDEX ' + m[2];
+    if ((m = code.match(new RegExp('^ALTER\\s+TABLE\\s+(' + ID + ')\\s+ADD\\s+(?:CONSTRAINT|FOREIGN\\s+KEY|PRIMARY\\s+KEY)', 'i'))))
+      throw new SandboxError('Menambah constraint lewat ALTER TABLE belum didukung di sandbox. Tulis constraint langsung saat CREATE TABLE.');
+    if ((m = code.match(new RegExp('^ALTER\\s+TABLE\\s+(' + ID + ')\\s+RENAME\\s+(?:TO|AS)\\s+', 'i')))) { /* didukung */ }
+    if ((m = code.match(new RegExp('^RENAME\\s+TABLE\\s+(' + ID + ')\\s+TO\\s+(' + ID + ')$', 'i')))) code = `ALTER TABLE ${m[1]} RENAME TO ${m[2]}`;
+
+    let pre = [], post = [];
+    if ((m = code.match(new RegExp('^(?:CREATE\\s+OR\\s+REPLACE|ALTER)\\s+(?:ALGORITHM\\s*=\\s*\\w+\\s+)?(?:DEFINER\\s*=\\s*\\S+\\s+)?(?:SQL\\s+SECURITY\\s+\\w+\\s+)?VIEW\\s+(' + ID + ')', 'i')))) {
+      pre.push({ kind: 'exec', sql: 'DROP VIEW IF EXISTS ' + L(m[1]), silent: true });
+      code = code.replace(/^(?:CREATE\s+OR\s+REPLACE|ALTER)\s+(?:ALGORITHM\s*=\s*\w+\s+)?(?:DEFINER\s*=\s*\S+\s+)?(?:SQL\s+SECURITY\s+\w+\s+)?VIEW/i, 'CREATE VIEW');
+    }
+    code = code.replace(/^CREATE\s+(?:ALGORITHM\s*=\s*\w+\s+)?(?:DEFINER\s*=\s*\S+\s+)?(?:SQL\s+SECURITY\s+\w+\s+)?VIEW/i, 'CREATE VIEW');
+    code = code.replace(/^CREATE\s+DEFINER\s*=\s*\S+\s+TRIGGER/i, 'CREATE TRIGGER');
+    if (/^CREATE\s+TRIGGER/i.test(code) && /\bSET\s+NEW\./i.test(code))
+      throw new SandboxError('Mengubah NEW.kolom dengan SET di dalam trigger belum didukung di sandbox. Gunakan trigger AFTER yang menjalankan UPDATE/INSERT ke tabel lain (lihat contoh di materi Trigger).');
+    // CREATE TABLE: tipe & opsi MySQL
+    const isCreate = (m = code.match(new RegExp('^CREATE\\s+(?:TEMPORARY\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(' + ID + ')', 'i')));
+    const isAddCol = /^ALTER\s+TABLE\s+\S+\s+ADD\s+(?!INDEX|KEY|UNIQUE|CONSTRAINT|PRIMARY|FOREIGN)/i.test(code);
+    if (isCreate || isAddCol) {
+      const table = isCreate ? m[1] : null;
+      code = code.replace(/\)\s*((?:DEFAULT\s+)?(?:ENGINE|CHARSET|CHARACTER\s+SET|COLLATE|AUTO_INCREMENT|COMMENT|ROW_FORMAT)\s*=?\s*[^\s,;]+\s*,?\s*)+$/i, ')');
+      code = code.replace(/\s+(?:CHARACTER\s+SET|CHARSET)\s+\w+/gi, '').replace(/\s+COLLATE\s+(?!NOCASE\b)\w+/gi, '').replace(/\s+COMMENT\s+\u0001\d+\u0001/gi, '')
+        .replace(/\s+(UNSIGNED|ZEROFILL)\b/gi, '').replace(/\s+ON\s+UPDATE\s+CURRENT_TIMESTAMP(\s*\(\s*\))?/gi, '')
+        .replace(/\bENUM\s*\([^)]*\)/gi, 'VARCHAR(50)').replace(/\bSET\s*\((\s*\u0001\d+\u0001\s*,?)+\)/gi, 'VARCHAR(255)')
+        .replace(/\bDEFAULT\s+(CURRENT_TIMESTAMP|NOW)\s*\(\s*\)/gi, 'DEFAULT CURRENT_TIMESTAMP')
+        .replace(/\bSERIAL\b/gi, 'BIGINT AUTO_INCREMENT');
+      code = code.replace(/\b(TINYINT|SMALLINT|MEDIUMINT|INT|INTEGER|BIGINT)(\s*\(\s*\d+\s*\))?((?:\s+(?:NOT\s+NULL|NULL|SIGNED))*)\s+AUTO_INCREMENT((?:\s+(?:PRIMARY\s+KEY|NOT\s+NULL|UNIQUE(?:\s+KEY)?))*)/gi, 'INTEGER PRIMARY KEY AUTOINCREMENT');
+      code = code.replace(/(INTEGER PRIMARY KEY AUTOINCREMENT)((?:\s+(?:NOT\s+NULL|NULL))+)/gi, '$1');
+      if (/AUTOINCREMENT/i.test(code)) code = code.replace(/,\s*(?:CONSTRAINT\s+\S+\s+)?PRIMARY\s+KEY\s*\(\s*[^,()]+\s*\)/i, '');
+      code = code.replace(/\b(VARCHAR|CHAR|NVARCHAR|NCHAR|TINYTEXT|TEXT|MEDIUMTEXT|LONGTEXT)\b(\s*\(\s*\d+\s*\))?(?!\s*COLLATE)/gi, '$1$2 COLLATE NOCASE');
+      code = code.replace(/\bBOOL(EAN)?\b/gi, 'TINYINT(1)');
+      if (isCreate) {
+        code = code.replace(new RegExp(',\\s*(UNIQUE\\s+|FULLTEXT\\s+)?(?:KEY|INDEX)\\s+(' + ID + ')?\\s*(\\([^)]*\\))', 'gi'), (a, u, nm, cols) => {
+          if (u && /FULLTEXT/i.test(u)) return '';
+          const tname = nameOf(table); const idx = nm ? L(nm) : `"idx_${tname}_${post.length + 1}"`;
+          post.push({ kind: 'exec', sql: `CREATE ${u ? 'UNIQUE ' : ''}INDEX ${idx} ON ${L(table)} ${L(cols)}`, silent: true });
+          return '';
+        });
+        code = code.replace(new RegExp(',\\s*UNIQUE\\s+KEY\\s+(?:' + ID + '\\s*)?\\(', 'gi'), ', UNIQUE (');
+      }
+    }
+    // operator & fungsi
+    code = code.replace(/\bINSERT\s+IGNORE\b/gi, 'INSERT OR IGNORE').replace(/\bREPLACE\s+INTO\b/gi, 'REPLACE INTO')
+      .replace(/<=>/g, ' IS ').replace(/\bRLIKE\b/gi, 'REGEXP').replace(/\bNOT\s+REGEXP\b/gi, 'NOT REGEXP')
+      .replace(/\bIF\s*\(/gi, 'IIF(')
+      .replace(/\bGROUP_CONCAT\s*\(\s*DISTINCT\s+([^()]*?)\s+SEPARATOR\s+(\u0001\d+\u0001)\s*\)/gi, 'REPLACE(GROUP_CONCAT(DISTINCT $1), \',\', $2)')
+      .replace(/\bGROUP_CONCAT\s*\(([^()]*?)\s+ORDER\s+BY\s+([^()]*?)\s+SEPARATOR\s+(\u0001\d+\u0001)\s*\)/gi, 'GROUP_CONCAT($1, $3 ORDER BY $2)')
+      .replace(/\s+SEPARATOR\b/gi, ',')
+      .replace(/\bLAST_INSERT_ID\s*\(\s*\)/gi, 'last_insert_rowid()')
+      .replace(/\bCURRENT_DATE\s*\(\s*\)/gi, 'CURDATE()').replace(/\bCURRENT_TIME\s*\(\s*\)/gi, 'CURTIME()').replace(/\b(?:CURRENT_TIMESTAMP|LOCALTIME|LOCALTIMESTAMP)\s*\(\s*\)/gi, 'NOW()')
+      .replace(/\bUTC_DATE\s*\(\s*\)/gi, 'CURDATE()')
+      .replace(/\bCAST\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\s+AS\s+(SIGNED|UNSIGNED)(\s+INTEGER|\s+INT)?\s*\)/gi, 'CAST($1 AS INTEGER)')
+      .replace(/\bAS\s+(?:CHAR|NCHAR)(\s*\(\s*\d+\s*\))?\s*\)/gi, 'AS TEXT)')
+      .replace(/\bTIMESTAMPDIFF\s*\(\s*(\w+)\s*,/gi, "TIMESTAMPDIFF('$1',")
+      .replace(/\bEXTRACT\s*\(\s*(\w+)\s+FROM\s+/gi, "EXTRACT_('$1', ")
+      .replace(/\bINTERVAL\s+(-?\d+(?:\.\d+)?|\u0001\d+\u0001|\([^()]*\)|[A-Za-z_][\w.]*)\s+(DAY|WEEK|MONTH|QUARTER|YEAR|HOUR|MINUTE|SECOND)S?\b/gi, "INTERVAL_($1, '$2')");
+    if ((m = code.match(/\bON\s+DUPLICATE\s+KEY\s+UPDATE\b/i))) {
+      const head = code.slice(0, m.index), tail = code.slice(m.index + m[0].length);
+      code = head + 'ON CONFLICT DO UPDATE SET' + tail.replace(/\bVALUES\s*\(\s*(\w+)\s*\)/gi, 'excluded.$1');
+    }
+    code = code.replace(FN_RE, (a, nm, empty) => empty ? `__my('${nm.toUpperCase()}')` : `__my('${nm.toUpperCase()}', `);
+    // pembagian ala MySQL (5/2 = 2.5) dan DIV (bulat)
+    if (!/^CREATE\s+(TABLE|INDEX)/i.test(code)) code = code.replace(/\//g, '*1.0/').replace(/\bDIV\b/gi, '/');
+    if ((m = code.match(/^EXPLAIN\s+(?:ANALYZE\s+|FORMAT\s*=\s*\w+\s+)?((?:SELECT|WITH|UPDATE|DELETE|INSERT)\b[\s\S]*)$/i)))
+      return [{ kind: 'plan', sql: L('EXPLAIN QUERY PLAN ' + m[1]) }];
+
+    const sql = L(code);
+    const verb = (code.match(/^\s*(\w+)/) || [, ''])[1].toUpperCase();
+    return [...pre, { kind: 'stmt', sql, verb }, ...post];
+  }
+
+  /* Jalankan teks berisi satu/lebih pernyataan. Berhenti di error pertama. */
+  execute(text) {
+    const results = [];
+    const stmts = splitStatements(text);
+    for (const original of stmts) {
+      const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      const res = { sql: original };
+      try {
+        const actions = this.translate(original);
+        for (const a of actions) this.runAction(a, res);
+      } catch (e) {
+        res.error = e.sandbox || mysqlError(e);
+        res.ms = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+        results.push(res); break;
+      }
+      res.ms = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+      results.push(res);
+    }
+    return results;
+  }
+  runAction(a, res) {
+    if (a.kind === 'info') { res.info = a.msg; return; }
+    if (a.kind === 'rows') { res.columns = a.columns; res.rows = a.rows; return; }
+    if (a.kind === 'begin') { if (this.inTx) { this.q('COMMIT'); } this.q('BEGIN'); this.inTx = true; res.info = 'Query OK, 0 rows affected — transaksi dimulai'; return; }
+    if (a.kind === 'commit') { if (this.inTx) this.q('COMMIT'); this.inTx = false; res.info = 'Query OK, 0 rows affected — perubahan disimpan permanen (COMMIT)'; return; }
+    if (a.kind === 'rollback') { if (this.inTx) this.q('ROLLBACK'); const was = this.inTx; this.inTx = false; res.info = was ? 'Query OK, 0 rows affected — semua perubahan sejak START TRANSACTION dibatalkan' : 'Query OK, 0 rows affected (tidak ada transaksi aktif, tidak ada yang dibatalkan)'; return; }
+    if (a.kind === 'setvar') {
+      const parts = []; let depth = 0, cur = '';
+      for (const ch of a.assigns) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; } else cur += ch; }
+      parts.push(cur);
+      for (const p of parts) {
+        const m = p.match(/^\s*@(\w+)\s*:?=\s*([\s\S]+)$/); if (!m) throw new Error('near "' + p.trim().slice(0, 20) + '": syntax error');
+        const expr = restore(m[2].replace(/@(\w+)/g, (x, v) => this.literal(this.vars[v.toLowerCase()])), a.lits);
+        const r = this.q(this.translate('SELECT ' + expr).pop().sql);
+        this.vars[m[1].toLowerCase()] = r.rows[0] ? r.rows[0][0] : null;
+      }
+      res.info = 'Query OK, 0 rows affected'; return;
+    }
+    if (a.kind === 'plan') { const r = this.q(a.sql); res.columns = ['id', 'parent', 'detail']; res.rows = r.rows.map(x => [x[0], x[1], x[3]]); return; }
+    if (a.kind === 'exec') {
+      try { this.q(a.sql); } catch (e) { if (a.optional) return; throw e; }
+      if (!a.silent) res.info = a.label || 'Query OK'; return;
+    }
+    // stmt biasa
+    const r = this.q(a.sql);
+    if (/^(BEGIN|COMMIT|END|ROLLBACK)$/.test(a.verb)) { this.inTx = a.verb === 'BEGIN'; }
+    if (r.columns.length) { res.columns = r.columns.map(prettyCol); res.rows = r.rows; res.truncated = r.truncated; return; }
+    if (/^(INSERT|UPDATE|DELETE|REPLACE)$/.test(a.verb)) { const c = this.d.changes(); res.info = `Query OK, ${c} row${c === 1 ? '' : 's'} affected`; res.affected = c; return; }
+    res.info = 'Query OK, 0 rows affected';
+  }
+}
+
+/* Driver untuk sql.js (browser) */
+function sqljsDriver(db) {
+  return {
+    raw: db,
+    query(sql, max) {
+      const st = db.prepare(sql);
+      try {
+        const columns = st.getColumnNames(); const rows = []; let truncated = false;
+        while (st.step()) { if (max && rows.length >= max) { truncated = true; break; } rows.push(st.get()); }
+        return { columns, rows, truncated };
+      } finally { st.free(); }
+    },
+    changes() { return db.getRowsModified(); },
+    define(name, nArg, fn) {
+      const f = function (...a) { return fn(...a); }; Object.defineProperty(f, 'length', { value: nArg }); db.create_function(name, f);
+    }
+  };
+}
+if (typeof module !== 'undefined') module.exports = { MYSQL_FUNCS, dispatch, prettyDDL, SqlEngine, splitStatements, sqljsDriver, mysqlError, protect };
+</script>
+<script type="text/plain" id="worker-src">
+const SQLJS_URLS = [
+  'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js',
+  'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js',
+  'https://unpkg.com/sql.js@1.10.3/dist/sql-asm.js'
+];
+let SQL = null, eng = null, SEED = '';
+if (typeof importScripts === 'function' && typeof initSqlJs === 'undefined') {
+  for (const u of SQLJS_URLS) { try { importScripts(u); if (typeof initSqlJs === 'function') break; } catch (e) {} }
+}
+function newDb(bytes) { const db = bytes ? new SQL.Database(bytes) : new SQL.Database(); if (!bytes) db.exec(SEED); return db; }
+function newEngine(bytes) { return new SqlEngine(sqljsDriver(newDb(bytes))); }
+function schema(e) {
+  const out = [];
+  for (const [name, type] of e.tables(true)) {
+    const q = '"' + name.replace(/"/g, '""') + '"';
+    let count = null; try { count = e.q('SELECT COUNT(*) FROM ' + q).rows[0][0]; } catch (x) {}
+    const fks = {}; for (const f of e.q('PRAGMA foreign_key_list(' + q + ')').rows) fks[f[3]] = f[2] + '.' + (f[4] || 'id');
+    const d = e.describe(name).rows.map(r => ({ name: r[0], type: r[1], key: r[3], fk: fks[r[0]] || null }));
+    out.push({ name, type, count, cols: d });
+  }
+  return out;
+}
+function snap() { if (eng.inTx) return null; const b = eng.d.raw.export(); eng.reinit(); return b; }
+function lastSet(rs) { for (let i = rs.length - 1; i >= 0; i--) if (rs[i].columns) return rs[i]; return null; }
+function normCell(v) {
+  if (v === null || v === undefined) return '∅';
+  if (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim())) v = Number(v);
+  if (typeof v === 'number') return (Math.round(v * 100) / 100).toString();
+  return String(v).trim();
+}
+function check(m) {
+  const eu = newEngine(null), es = newEngine(null);
+  try {
+    let ru = eu.execute(m.user);
+    const err = ru.find(r => r.error);
+    if (!ru.length) return { verdict: 'no', msg: 'Editor masih kosong. Tulis query jawabanmu dulu.' };
+    if (err) return { verdict: 'no', msg: 'Query-mu menghasilkan error: ' + err.error.text, hint: err.error.hint };
+    let rs = es.execute(m.sol);
+    if (m.check) { ru = eu.execute(m.check); rs = es.execute(m.check); const e2 = ru.find(r => r.error); if (e2) return { verdict: 'no', msg: 'Hasil akhirnya belum sesuai: ' + e2.error.text, hint: 'Pastikan objek (tabel/kolom/view/trigger) yang diminta soal sudah dibuat dengan nama yang tepat.' }; }
+    const a = lastSet(ru), b = lastSet(rs);
+    if (!a) return { verdict: 'no', msg: 'Query-mu tidak menghasilkan tabel hasil. Soal ini meminta data ditampilkan dengan SELECT.' };
+    const pack = s => ({ columns: s.columns, rows: s.rows.slice(0, 12), total: s.rows.length });
+    const out = (verdict, msg) => ({ verdict, msg, mine: pack(a), want: pack(b) });
+    if (a.columns.length !== b.columns.length) return out('no', `Jumlah kolom berbeda: hasilmu ${a.columns.length} kolom, seharusnya ${b.columns.length} kolom.`);
+    if (a.rows.length !== b.rows.length) return out('no', `Jumlah baris berbeda: hasilmu ${a.rows.length} baris, seharusnya ${b.rows.length} baris. Periksa syarat WHERE, JOIN, atau HAVING.`);
+    const A = a.rows.map(r => JSON.stringify(r.map(normCell))), B = b.rows.map(r => JSON.stringify(r.map(normCell)));
+    if (A.every((x, i) => x === B[i])) return out('ok', 'Benar! Hasilmu sama persis dengan yang diharapkan.');
+    const sa = [...A].sort(), sb = [...B].sort();
+    const same = sa.every((x, i) => x === sb[i]);
+    if (same && m.ordered) return out('no', 'Isinya sudah benar, tapi urutannya belum sesuai. Perhatikan ORDER BY.');
+    if (same) return out('ok', 'Benar! Isi hasilmu sesuai (urutan baris tidak dinilai untuk soal ini).');
+    return out('no', 'Jumlah kolom dan baris sudah sama, tetapi isinya berbeda. Periksa urutan kolom, perhitungan, dan syarat filter.');
+  } finally { try { eu.d.raw.close(); es.d.raw.close(); } catch (x) {} }
+}
+async function handle(m) {
+  if (m.type === 'init') {
+    SEED = m.seed;
+    if (!SQL) { if (typeof initSqlJs !== 'function') throw new Error('Mesin SQL (sql.js) gagal dimuat dari CDN.'); SQL = await initSqlJs(); }
+    if (eng) { try { eng.d.raw.close(); } catch (x) {} }
+    try { eng = newEngine(m.bytes || null); eng.q('SELECT COUNT(*) FROM produk'); } catch (e) { eng = newEngine(null); }
+    return { schema: schema(eng) };
+  }
+  if (m.type === 'exec') { const results = eng.execute(m.sql); let s = null; try { s = schema(eng); } catch (x) {} return { results, schema: s, inTx: eng.inTx, snap: snap() }; }
+  if (m.type === 'reset') { try { eng.d.raw.close(); } catch (x) {} eng = newEngine(null); return { schema: schema(eng), snap: snap(), inTx: false }; }
+  if (m.type === 'check') return check(m);
+  throw new Error('perintah tidak dikenal');
+}
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+  self.onmessage = async (e) => {
+    const { id, ...m } = e.data;
+    try { const r = await handle(m); const tr = r && r.snap ? [r.snap.buffer] : []; self.postMessage({ id, ok: true, r }, tr); }
+    catch (err) { self.postMessage({ id, ok: false, err: String(err && err.message || err) }); }
+  };
+} else { self.__sandboxHandle = handle; }
+</script>
+<script>/* ===== Kurikulum: Pemula → Menengah → Mahir ===== */
+const LEVELS = [
+  { id: 'pemula', name: 'Pemula', note: 'Membaca & mengubah data' },
+  { id: 'menengah', name: 'Menengah', note: 'Fungsi, agregat, JOIN, subquery' },
+  { id: 'mahir', name: 'Mahir', note: 'Desain, view, transaksi, CTE, window' }
+];
+const LESSONS = [
+/* ---------------- PEMULA ---------------- */
+{ id: 'kenalan', lvl: 'pemula', title: 'Kenalan dengan database', body: `
+<p><b>Database</b> adalah kumpulan data yang tersusun dalam <b>tabel</b>. Setiap tabel punya <b>kolom</b> (jenis data, misalnya <code>nama</code>, <code>harga</code>) dan <b>baris</b> (satu data, misalnya satu produk). <b>SQL</b> adalah bahasa untuk berbicara dengan database; <b>MySQL</b> adalah salah satu sistem database paling populer yang memakai SQL.</p>
+<p>Sandbox ini berisi database <code>toko_db</code>, sebuah toko online kecil:</p>
+<ul>
+<li><code>kategori</code>: kategori produk</li>
+<li><code>produk</code>: barang yang dijual (harga dalam Rupiah)</li>
+<li><code>pelanggan</code>: pembeli yang terdaftar</li>
+<li><code>pegawai</code>: karyawan toko, beserta atasannya</li>
+<li><code>pesanan</code>: transaksi pembelian (status: selesai, dikirim, diproses, dibatalkan)</li>
+<li><code>detail_pesanan</code>: barang apa saja dalam tiap pesanan</li>
+</ul>
+<p>Dua perintah pertama yang wajib dihafal:</p>
+<pre>SHOW TABLES;          -- daftar semua tabel
+DESCRIBE produk;      -- struktur kolom sebuah tabel</pre>
+<p>Kolom <b>Key</b> pada hasil DESCRIBE: <code>PRI</code> = primary key (penanda unik tiap baris), <code>UNI</code> = unik, <code>MUL</code> = kolom yang berelasi/terindeks. Setiap perintah SQL diakhiri titik koma <code>;</code>. Tekan <kbd>Ctrl</kbd>+<kbd>Enter</kbd> untuk menjalankan.</p>`,
+  ex: 'SHOW TABLES;\nDESCRIBE produk;',
+  tasks: [
+    { q: 'Tampilkan struktur tabel <code>pelanggan</code>.', sol: 'DESCRIBE pelanggan;', hint: 'Gunakan DESCRIBE diikuti nama tabel.' },
+    { q: 'Tampilkan struktur tabel <code>pesanan</code>. Perhatikan kolom mana yang menjadi PRIMARY KEY.', sol: 'DESCRIBE pesanan;', hint: 'Sama seperti soal sebelumnya.' }
+  ] },
+{ id: 'select', lvl: 'pemula', title: 'SELECT: mengambil data', body: `
+<p><code>SELECT</code> dipakai untuk <b>membaca</b> data. Bentuk dasarnya:</p>
+<pre>SELECT kolom1, kolom2 FROM nama_tabel;</pre>
+<p>Tanda bintang <code>*</code> berarti "semua kolom". Dalam praktik, sebutkan kolom yang dibutuhkan saja: lebih cepat dan lebih jelas.</p>
+<pre>SELECT * FROM kategori;
+SELECT nama, harga FROM produk;</pre>
+<p>Kata kunci SQL tidak peka huruf besar/kecil (<code>select</code> = <code>SELECT</code>), tapi menulis kata kunci dengan huruf besar adalah kebiasaan baik agar mudah dibaca.</p>`,
+  ex: 'SELECT nama, harga, stok\nFROM produk;',
+  tasks: [
+    { q: 'Tampilkan semua kolom dari tabel <code>kategori</code>.', sol: 'SELECT * FROM kategori;', hint: 'SELECT * FROM ...' },
+    { q: 'Tampilkan <b>nama</b> dan <b>kota</b> semua pelanggan.', sol: 'SELECT nama, kota FROM pelanggan;', hint: 'Pisahkan nama kolom dengan koma.' }
+  ] },
+{ id: 'alias', lvl: 'pemula', title: 'Alias & kolom hitungan', body: `
+<p>Kita bisa menghitung langsung di SELECT dan memberi nama baru (alias) dengan <code>AS</code>:</p>
+<pre>SELECT nama, harga, harga * stok AS nilai_stok
+FROM produk;</pre>
+<p>Operator aritmetika: <code>+ - * /</code> dan <code>%</code> (sisa bagi). Di MySQL, <code>5 / 2</code> menghasilkan <code>2.5</code>, sedangkan <code>5 DIV 2</code> menghasilkan <code>2</code> (pembagian bulat).</p>
+<p>Alias yang mengandung spasi ditulis dengan backtick: <code>AS \`Harga Jual\`</code>.</p>`,
+  ex: "SELECT nama,\n       harga,\n       harga * 0.9 AS harga_diskon,\n       harga * stok AS nilai_stok\nFROM produk;",
+  tasks: [
+    { q: 'Tampilkan nama produk dan harganya setelah <b>diskon 10%</b>, beri alias <code>harga_diskon</code>.', sol: 'SELECT nama, harga * 0.9 AS harga_diskon FROM produk;', hint: 'Diskon 10% artinya harga × 0.9.' },
+    { q: 'Tampilkan nama pegawai dan <b>gaji setahun</b> (gaji × 12) dengan alias <code>gaji_tahunan</code>.', sol: 'SELECT nama, gaji * 12 AS gaji_tahunan FROM pegawai;', hint: 'Kalikan kolom gaji dengan 12.' }
+  ] },
+{ id: 'where', lvl: 'pemula', title: 'WHERE: menyaring baris', body: `
+<p><code>WHERE</code> memilih baris yang memenuhi syarat.</p>
+<pre>SELECT nama, harga FROM produk WHERE harga > 500000;
+SELECT * FROM pelanggan WHERE kota = 'Bandung';</pre>
+<p>Operator perbandingan: <code>=</code>, <code>&lt;&gt;</code> atau <code>!=</code> (tidak sama), <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>.</p>
+<p>Teks dan tanggal <b>wajib</b> diapit tanda kutip tunggal: <code>'Bandung'</code>, <code>'2024-03-01'</code>. Angka tidak perlu. Perbandingan teks di MySQL (collation bawaan) tidak membedakan huruf besar/kecil.</p>`,
+  ex: "SELECT nama, harga\nFROM produk\nWHERE harga > 500000;",
+  tasks: [
+    { q: 'Tampilkan nama dan stok produk yang <b>stoknya kurang dari 10</b>.', sol: 'SELECT nama, stok FROM produk WHERE stok < 10;', hint: 'WHERE stok < 10' },
+    { q: 'Tampilkan semua kolom pesanan yang berstatus <code>dibatalkan</code>.', sol: "SELECT * FROM pesanan WHERE status = 'dibatalkan';", hint: "Teks diapit kutip: 'dibatalkan'." },
+    { q: 'Tampilkan nama pelanggan yang mendaftar <b>sejak 1 Januari 2024</b>.', sol: "SELECT nama FROM pelanggan WHERE tanggal_daftar >= '2024-01-01';", hint: "Tanggal bisa dibandingkan seperti angka: >= '2024-01-01'." }
+  ] },
+{ id: 'logika', lvl: 'pemula', title: 'AND, OR, IN, BETWEEN', body: `
+<p>Gabungkan beberapa syarat:</p>
+<ul>
+<li><code>AND</code>: semua syarat harus benar</li>
+<li><code>OR</code>: cukup salah satu benar</li>
+<li><code>NOT</code>: membalik syarat</li>
+<li><code>IN (a, b, c)</code>: singkatan dari banyak OR</li>
+<li><code>BETWEEN x AND y</code>: rentang, <b>termasuk</b> batasnya</li>
+</ul>
+<pre>SELECT nama, harga FROM produk
+WHERE kategori_id = 1 AND harga < 1000000;
+
+SELECT nama, kota FROM pelanggan
+WHERE kota IN ('Bandung', 'Surabaya');</pre>
+<p>Hati-hati: <code>AND</code> dikerjakan lebih dulu daripada <code>OR</code>. Pakai tanda kurung agar maksudnya jelas: <code>WHERE (a OR b) AND c</code>.</p>`,
+  ex: "SELECT nama, harga\nFROM produk\nWHERE harga BETWEEN 100000 AND 300000;",
+  tasks: [
+    { q: 'Tampilkan nama dan kota pelanggan yang tinggal di <b>Jakarta atau Yogyakarta</b>.', sol: "SELECT nama, kota FROM pelanggan WHERE kota IN ('Jakarta', 'Yogyakarta');", hint: "kota IN ('Jakarta', 'Yogyakarta')" },
+    { q: 'Tampilkan nama dan harga produk kategori 5 (Olahraga) yang harganya <b>di atas 200.000</b>.', sol: 'SELECT nama, harga FROM produk WHERE kategori_id = 5 AND harga > 200000;', hint: 'Gabungkan dua syarat dengan AND.' },
+    { q: 'Tampilkan id dan tanggal pesanan yang dibuat pada <b>bulan Maret 2024</b>.', sol: "SELECT id, tanggal FROM pesanan WHERE tanggal BETWEEN '2024-03-01' AND '2024-03-31';", hint: "BETWEEN '2024-03-01' AND '2024-03-31'" }
+  ] },
+{ id: 'like', lvl: 'pemula', title: 'LIKE: mencari pola teks', body: `
+<p><code>LIKE</code> mencari teks yang cocok dengan pola:</p>
+<ul>
+<li><code>%</code> = nol atau lebih karakter apa saja</li>
+<li><code>_</code> = tepat satu karakter</li>
+</ul>
+<pre>WHERE nama LIKE 'Sepatu%'    -- diawali "Sepatu"
+WHERE nama LIKE '%pria'      -- diakhiri "pria"
+WHERE nama LIKE '%buku%'     -- mengandung "buku"
+WHERE email LIKE '_____@%'   -- 5 huruf sebelum @</pre>
+<p>Kebalikannya: <code>NOT LIKE</code>.</p>`,
+  ex: "SELECT nama, harga\nFROM produk\nWHERE nama LIKE '%sepatu%';",
+  tasks: [
+    { q: 'Tampilkan nama pelanggan yang namanya <b>diawali huruf "S"</b>.', sol: "SELECT nama FROM pelanggan WHERE nama LIKE 'S%';", hint: "LIKE 'S%'" },
+    { q: 'Tampilkan nama produk yang namanya <b>mengandung kata "Sepatu"</b>.', sol: "SELECT nama FROM produk WHERE nama LIKE '%Sepatu%';", hint: "Pasang % di kiri dan kanan." }
+  ] },
+{ id: 'null', lvl: 'pemula', title: 'NULL: data kosong', body: `
+<p><code>NULL</code> berarti "tidak ada nilai / tidak diketahui". NULL <b>bukan</b> 0 dan <b>bukan</b> teks kosong <code>''</code>.</p>
+<p>NULL tidak bisa dibandingkan dengan <code>=</code>. Tulisan <code>WHERE email = NULL</code> tidak akan pernah menghasilkan baris. Yang benar:</p>
+<pre>SELECT nama FROM pelanggan WHERE email IS NULL;
+SELECT nama FROM pelanggan WHERE email IS NOT NULL;</pre>
+<p>Untuk mengganti NULL dengan nilai lain saat ditampilkan, pakai <code>IFNULL(kolom, pengganti)</code> atau <code>COALESCE(a, b, c)</code> (mengambil nilai pertama yang tidak NULL).</p>`,
+  ex: "SELECT nama, IFNULL(email, '(belum ada email)') AS email\nFROM pelanggan;",
+  tasks: [
+    { q: 'Tampilkan nama pelanggan yang <b>belum punya email</b>.', sol: 'SELECT nama FROM pelanggan WHERE email IS NULL;', hint: 'IS NULL, bukan = NULL.' },
+    { q: 'Tampilkan nama produk yang <b>tidak punya kategori</b>.', sol: 'SELECT nama FROM produk WHERE kategori_id IS NULL;', hint: 'Kolom kategori_id bernilai NULL.' }
+  ] },
+{ id: 'order', lvl: 'pemula', title: 'ORDER BY & LIMIT', body: `
+<p><code>ORDER BY</code> mengurutkan hasil: <code>ASC</code> (naik, bawaan) atau <code>DESC</code> (turun). Bisa lebih dari satu kolom.</p>
+<pre>SELECT nama, harga FROM produk ORDER BY harga DESC;
+SELECT nama, kota FROM pelanggan ORDER BY kota, nama;</pre>
+<p><code>LIMIT n</code> membatasi jumlah baris. <code>LIMIT 5 OFFSET 10</code> (atau <code>LIMIT 10, 5</code>) melewati 10 baris lalu mengambil 5 berikutnya; ini dasar fitur halaman (pagination).</p>
+<p>Urutan penulisan klausa: <code>SELECT → FROM → WHERE → ORDER BY → LIMIT</code>.</p>`,
+  ex: "SELECT nama, harga\nFROM produk\nORDER BY harga DESC\nLIMIT 3;",
+  tasks: [
+    { q: 'Tampilkan nama dan harga <b>5 produk termahal</b>.', sol: 'SELECT nama, harga FROM produk ORDER BY harga DESC LIMIT 5;', ordered: true, hint: 'ORDER BY harga DESC LIMIT 5' },
+    { q: 'Tampilkan nama dan gaji pegawai, urut dari gaji <b>terkecil</b>.', sol: 'SELECT nama, gaji FROM pegawai ORDER BY gaji ASC;', ordered: true, hint: 'ORDER BY gaji (ASC adalah bawaan).' },
+    { q: 'Tampilkan nama dan tanggal daftar <b>3 pelanggan yang paling baru</b> mendaftar.', sol: 'SELECT nama, tanggal_daftar FROM pelanggan ORDER BY tanggal_daftar DESC LIMIT 3;', ordered: true, hint: 'Paling baru = tanggal terbesar.' }
+  ] },
+{ id: 'distinct', lvl: 'pemula', title: 'DISTINCT: nilai unik', body: `
+<p><code>DISTINCT</code> menghapus baris duplikat dari hasil.</p>
+<pre>SELECT DISTINCT kota FROM pelanggan;</pre>
+<p>Jika ada beberapa kolom, yang dianggap duplikat adalah <b>kombinasi</b> kolomnya: <code>SELECT DISTINCT kota, jabatan FROM pegawai</code>.</p>`,
+  ex: 'SELECT DISTINCT kota\nFROM pelanggan\nORDER BY kota;',
+  tasks: [
+    { q: 'Tampilkan daftar <b>status pesanan</b> yang berbeda-beda (tanpa duplikat).', sol: 'SELECT DISTINCT status FROM pesanan;', hint: 'SELECT DISTINCT status ...' },
+    { q: 'Tampilkan daftar <b>jabatan</b> pegawai tanpa duplikat.', sol: 'SELECT DISTINCT jabatan FROM pegawai;', hint: 'Sama polanya.' }
+  ] },
+{ id: 'insert', lvl: 'pemula', title: 'INSERT: menambah data', body: `
+<p>Menambah baris baru:</p>
+<pre>INSERT INTO kategori (nama) VALUES ('Kecantikan');
+
+INSERT INTO produk (nama, kategori_id, harga, stok)
+VALUES ('Tumbler 500ml', 6, 65000, 40),
+       ('Payung Lipat', 6, 55000, 25);</pre>
+<p>Kolom <code>id</code> tidak perlu diisi karena bersifat <b>AUTO_INCREMENT</b> (diisi otomatis). Urutan nilai harus sesuai urutan kolom yang disebut.</p>
+<p>Coba juga melanggar aturan: memasukkan kategori yang namanya sudah ada (kolom <code>UNIQUE</code>) akan menghasilkan error <b>1062 Duplicate entry</b>.</p>
+<p class="tip">Data berubah? Tombol <b>Reset database</b> di atas mengembalikan semuanya ke kondisi awal.</p>`,
+  ex: "INSERT INTO kategori (nama) VALUES ('Kecantikan');\nSELECT * FROM kategori;",
+  tasks: [
+    { q: "Tambahkan pelanggan baru: nama <code>Taufik Hidayat</code>, email <code>taufik@mail.com</code>, kota <code>Malang</code>, tanggal daftar <code>2024-06-01</code>.", sol: "INSERT INTO pelanggan (nama, email, kota, tanggal_daftar) VALUES ('Taufik Hidayat', 'taufik@mail.com', 'Malang', '2024-06-01');", check: "SELECT nama, email, kota, tanggal_daftar FROM pelanggan WHERE email = 'taufik@mail.com';", hint: 'INSERT INTO pelanggan (nama, email, kota, tanggal_daftar) VALUES (...);' },
+    { q: "Tambahkan produk <code>Botol Minum Olahraga</code> di kategori 5, harga <code>45000</code>, stok <code>70</code>.", sol: "INSERT INTO produk (nama, kategori_id, harga, stok) VALUES ('Botol Minum Olahraga', 5, 45000, 70);", check: "SELECT nama, kategori_id, harga, stok FROM produk WHERE nama = 'Botol Minum Olahraga';", hint: 'Sebutkan 4 kolom dan 4 nilainya.' }
+  ] },
+{ id: 'update', lvl: 'pemula', title: 'UPDATE & DELETE', body: `
+<p><code>UPDATE</code> mengubah data yang sudah ada, <code>DELETE</code> menghapusnya.</p>
+<pre>UPDATE produk SET stok = 50 WHERE id = 12;
+UPDATE produk SET harga = harga * 1.05 WHERE kategori_id = 3;
+DELETE FROM pelanggan WHERE id = 14;</pre>
+<p class="warn"><b>Selalu</b> tulis <code>WHERE</code>. Tanpa WHERE, <code>UPDATE</code> mengubah <b>seluruh</b> baris dan <code>DELETE</code> menghapus <b>seluruh</b> isi tabel. Kebiasaan aman: jalankan dulu <code>SELECT ... WHERE</code> yang sama untuk memastikan barisnya benar.</p>
+<p>Baris yang masih dirujuk tabel lain tidak bisa dihapus. Contoh: <code>DELETE FROM produk WHERE id = 1;</code> gagal karena produk itu ada di <code>detail_pesanan</code> (FOREIGN KEY). Coba sendiri!</p>`,
+  ex: "SELECT id, nama, stok FROM produk WHERE id = 12;\nUPDATE produk SET stok = 50 WHERE id = 12;\nSELECT id, nama, stok FROM produk WHERE id = 12;",
+  tasks: [
+    { q: 'Ubah stok produk ber-id <b>20</b> (Sepatu Futsal) menjadi <b>25</b>.', sol: 'UPDATE produk SET stok = 25 WHERE id = 20;', check: 'SELECT id, stok FROM produk ORDER BY id;', ordered: true, hint: 'UPDATE produk SET stok = ... WHERE id = ...;' },
+    { q: 'Naikkan gaji semua pegawai berjabatan <code>Staf Gudang</code> sebesar <b>10%</b>.', sol: "UPDATE pegawai SET gaji = gaji * 1.1 WHERE jabatan = 'Staf Gudang';", check: 'SELECT id, gaji FROM pegawai ORDER BY id;', ordered: true, hint: 'SET gaji = gaji * 1.1' },
+    { q: 'Hapus pelanggan yang <b>belum punya email dan belum pernah memesan</b>, yaitu pelanggan ber-id 9 dan 14.', sol: 'DELETE FROM pelanggan WHERE id IN (9, 14);', check: 'SELECT id FROM pelanggan ORDER BY id;', ordered: true, hint: 'DELETE FROM pelanggan WHERE id IN (...);' }
+  ] },
+/* ---------------- MENENGAH ---------------- */
+{ id: 'fungsi', lvl: 'menengah', title: 'Fungsi bawaan', body: `
+<p>MySQL punya banyak fungsi siap pakai:</p>
+<table class="ref"><tr><th>Teks</th><td><code>CONCAT(a, b)</code>, <code>UPPER()</code>, <code>LOWER()</code>, <code>LENGTH()</code>, <code>SUBSTRING(s, mulai, panjang)</code>, <code>REPLACE(s, a, b)</code>, <code>TRIM()</code>, <code>LEFT()</code>, <code>RIGHT()</code></td></tr>
+<tr><th>Angka</th><td><code>ROUND(x, 2)</code>, <code>CEIL()</code>, <code>FLOOR()</code>, <code>ABS()</code>, <code>MOD(a, b)</code>, <code>FORMAT(x, 0)</code></td></tr>
+<tr><th>Tanggal</th><td><code>NOW()</code>, <code>CURDATE()</code>, <code>YEAR()</code>, <code>MONTH()</code>, <code>DAY()</code>, <code>DATEDIFF(a, b)</code>, <code>DATE_ADD(t, INTERVAL 7 DAY)</code>, <code>DATE_FORMAT(t, '%d/%m/%Y')</code>, <code>MONTHNAME()</code></td></tr>
+<tr><th>Lain-lain</th><td><code>IF(syarat, a, b)</code>, <code>IFNULL()</code>, <code>COALESCE()</code></td></tr></table>
+<pre>SELECT CONCAT(nama, ' (', kota, ')') AS label,
+       YEAR(tanggal_daftar) AS tahun
+FROM pelanggan;</pre>`,
+  ex: "SELECT UPPER(nama) AS nama_besar,\n       FORMAT(harga, 0) AS harga_rapi,\n       DATE_FORMAT(CURDATE(), '%d/%m/%Y') AS hari_ini\nFROM produk\nLIMIT 5;",
+  tasks: [
+    { q: 'Tampilkan nama pelanggan dan <b>tahun</b> mereka mendaftar (alias <code>tahun_daftar</code>).', sol: 'SELECT nama, YEAR(tanggal_daftar) AS tahun_daftar FROM pelanggan;', hint: 'YEAR(tanggal_daftar)' },
+    { q: 'Tampilkan satu kolom berisi teks seperti <code>Hartono - Direktur</code> untuk tiap pegawai (gabungan nama, " - ", jabatan).', sol: "SELECT CONCAT(nama, ' - ', jabatan) AS pegawai FROM pegawai;", hint: "CONCAT(nama, ' - ', jabatan)" },
+    { q: 'Tampilkan id pesanan, tanggal, dan <b>tanggal jatuh tempo</b> = tanggal + 7 hari (alias <code>jatuh_tempo</code>).', sol: 'SELECT id, tanggal, DATE_ADD(tanggal, INTERVAL 7 DAY) AS jatuh_tempo FROM pesanan;', hint: 'DATE_ADD(tanggal, INTERVAL 7 DAY)' }
+  ] },
+{ id: 'agregat', lvl: 'menengah', title: 'Fungsi agregat', body: `
+<p>Fungsi agregat meringkas <b>banyak baris menjadi satu nilai</b>:</p>
+<ul><li><code>COUNT(*)</code>: jumlah baris; <code>COUNT(kolom)</code> tidak menghitung NULL</li>
+<li><code>SUM()</code> total, <code>AVG()</code> rata-rata, <code>MIN()</code> terkecil, <code>MAX()</code> terbesar</li>
+<li><code>COUNT(DISTINCT kolom)</code>: jumlah nilai unik</li></ul>
+<pre>SELECT COUNT(*) AS jumlah_produk,
+       AVG(harga) AS rata_rata,
+       MAX(harga) AS termahal
+FROM produk;</pre>`,
+  ex: "SELECT COUNT(*) AS total_pelanggan,\n       COUNT(email) AS punya_email,\n       COUNT(DISTINCT kota) AS jumlah_kota\nFROM pelanggan;",
+  tasks: [
+    { q: 'Hitung <b>jumlah produk</b> dan <b>rata-rata harga</b> semua produk.', sol: 'SELECT COUNT(*) AS jumlah, AVG(harga) AS rata_rata FROM produk;', hint: 'COUNT(*) dan AVG(harga) dalam satu SELECT.' },
+    { q: 'Hitung <b>total nilai stok</b> seluruh toko, yaitu jumlah dari harga × stok semua produk.', sol: 'SELECT SUM(harga * stok) AS total_nilai_stok FROM produk;', hint: 'SUM(harga * stok)' },
+    { q: 'Tampilkan gaji <b>terkecil</b> dan <b>terbesar</b> dari semua pegawai.', sol: 'SELECT MIN(gaji), MAX(gaji) FROM pegawai;', hint: 'MIN() dan MAX().' }
+  ] },
+{ id: 'groupby', lvl: 'menengah', title: 'GROUP BY', body: `
+<p><code>GROUP BY</code> membagi baris ke dalam kelompok, lalu fungsi agregat dihitung <b>per kelompok</b>.</p>
+<pre>SELECT kota, COUNT(*) AS jumlah
+FROM pelanggan
+GROUP BY kota;</pre>
+<p>Aturan penting (mode <code>ONLY_FULL_GROUP_BY</code> di MySQL 8): setiap kolom di SELECT harus <b>ikut di GROUP BY</b> atau berada <b>di dalam fungsi agregat</b>. Menulis <code>SELECT kota, nama, COUNT(*) ... GROUP BY kota</code> akan ditolak MySQL karena tidak jelas nama mana yang ditampilkan. (Sandbox lebih longgar, jadi biasakan menulis yang benar.)</p>`,
+  ex: "SELECT status, COUNT(*) AS jumlah\nFROM pesanan\nGROUP BY status\nORDER BY jumlah DESC;",
+  tasks: [
+    { q: 'Tampilkan <b>jumlah pelanggan per kota</b>.', sol: 'SELECT kota, COUNT(*) AS jumlah FROM pelanggan GROUP BY kota;', hint: 'GROUP BY kota' },
+    { q: 'Tampilkan <b>jumlah produk dan total stok per kategori_id</b>.', sol: 'SELECT kategori_id, COUNT(*) AS jumlah_produk, SUM(stok) AS total_stok FROM produk GROUP BY kategori_id;', hint: 'GROUP BY kategori_id, pakai COUNT dan SUM.' },
+    { q: 'Tampilkan <b>rata-rata gaji per jabatan</b>, urut dari rata-rata tertinggi.', sol: 'SELECT jabatan, AVG(gaji) AS rata_gaji FROM pegawai GROUP BY jabatan ORDER BY rata_gaji DESC;', ordered: true, hint: 'GROUP BY jabatan ORDER BY ... DESC' }
+  ] },
+{ id: 'having', lvl: 'menengah', title: 'HAVING', body: `
+<p><code>WHERE</code> menyaring <b>baris sebelum</b> dikelompokkan; <code>HAVING</code> menyaring <b>kelompok sesudah</b> agregat dihitung.</p>
+<pre>SELECT kota, COUNT(*) AS jumlah
+FROM pelanggan
+GROUP BY kota
+HAVING COUNT(*) >= 2;</pre>
+<p>Urutan lengkap: <code>SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY → LIMIT</code>. Fungsi agregat <b>tidak boleh</b> ada di WHERE (error 1111).</p>`,
+  ex: "SELECT pesanan_id, SUM(jumlah * harga_satuan) AS total\nFROM detail_pesanan\nGROUP BY pesanan_id\nHAVING total > 3000000;",
+  tasks: [
+    { q: 'Tampilkan kota yang punya <b>lebih dari 2 pelanggan</b>, beserta jumlahnya.', sol: 'SELECT kota, COUNT(*) AS jumlah FROM pelanggan GROUP BY kota HAVING COUNT(*) > 2;', hint: 'HAVING COUNT(*) > 2' },
+    { q: 'Tampilkan <code>pelanggan_id</code> yang sudah membuat <b>minimal 3 pesanan</b> beserta jumlah pesanannya.', sol: 'SELECT pelanggan_id, COUNT(*) AS jumlah_pesanan FROM pesanan GROUP BY pelanggan_id HAVING COUNT(*) >= 3;', hint: 'Kelompokkan tabel pesanan per pelanggan_id.' }
+  ] },
+{ id: 'join', lvl: 'menengah', title: 'INNER JOIN', body: `
+<p>Data yang saling terkait disimpan di tabel berbeda. <code>JOIN</code> menyatukannya lewat kolom relasi (foreign key → primary key).</p>
+<pre>SELECT p.nama, k.nama AS kategori
+FROM produk p
+INNER JOIN kategori k ON p.kategori_id = k.id;</pre>
+<p><code>p</code> dan <code>k</code> adalah <b>alias tabel</b> agar penulisan ringkas. <code>INNER JOIN</code> (atau cukup <code>JOIN</code>) hanya menampilkan baris yang <b>punya pasangan</b> di kedua tabel. Karena itu produk tanpa kategori (Lampu LED) tidak muncul.</p>`,
+  ex: "SELECT o.id, o.tanggal, c.nama AS pelanggan, o.status\nFROM pesanan o\nJOIN pelanggan c ON o.pelanggan_id = c.id\nORDER BY o.tanggal;",
+  tasks: [
+    { q: 'Tampilkan <b>nama produk</b> dan <b>nama kategorinya</b>.', sol: 'SELECT p.nama, k.nama FROM produk p JOIN kategori k ON p.kategori_id = k.id;', hint: 'JOIN kategori k ON p.kategori_id = k.id' },
+    { q: 'Tampilkan id pesanan, tanggal, dan <b>nama pegawai</b> yang menangani, hanya pesanan berstatus <code>selesai</code>.', sol: "SELECT o.id, o.tanggal, g.nama FROM pesanan o JOIN pegawai g ON o.pegawai_id = g.id WHERE o.status = 'selesai';", hint: 'JOIN pegawai lalu tambahkan WHERE.' },
+    { q: 'Hitung <b>jumlah produk per nama kategori</b> (hanya kategori yang punya produk).', sol: 'SELECT k.nama, COUNT(*) AS jumlah FROM produk p JOIN kategori k ON p.kategori_id = k.id GROUP BY k.nama;', hint: 'JOIN dulu, lalu GROUP BY k.nama.' }
+  ] },
+{ id: 'leftjoin', lvl: 'menengah', title: 'LEFT JOIN & RIGHT JOIN', body: `
+<p><code>LEFT JOIN</code> menampilkan <b>semua</b> baris tabel kiri, walaupun tidak punya pasangan. Kolom dari tabel kanan diisi <code>NULL</code>.</p>
+<pre>SELECT k.nama, p.nama AS produk
+FROM kategori k
+LEFT JOIN produk p ON p.kategori_id = k.id;</pre>
+<p>Kategori "Mainan" tetap muncul dengan produk NULL. Trik umum untuk mencari data yang <b>tidak punya pasangan</b>: <code>LEFT JOIN ... WHERE kanan.id IS NULL</code>.</p>
+<p><code>RIGHT JOIN</code> adalah kebalikannya (semua baris tabel kanan). Hasilnya sama dengan LEFT JOIN yang urutan tabelnya ditukar, jadi kebanyakan orang cukup memakai LEFT JOIN.</p>
+<p>Saat menghitung dengan LEFT JOIN, pakai <code>COUNT(kolom_kanan)</code>, bukan <code>COUNT(*)</code>, supaya baris tanpa pasangan bernilai 0.</p>`,
+  ex: "SELECT k.nama AS kategori, COUNT(p.id) AS jumlah_produk\nFROM kategori k\nLEFT JOIN produk p ON p.kategori_id = k.id\nGROUP BY k.id, k.nama;",
+  tasks: [
+    { q: 'Tampilkan <b>semua pelanggan</b> dan <b>jumlah pesanannya</b> (pelanggan tanpa pesanan bernilai 0).', sol: 'SELECT c.nama, COUNT(o.id) AS jumlah_pesanan FROM pelanggan c LEFT JOIN pesanan o ON o.pelanggan_id = c.id GROUP BY c.id, c.nama;', hint: 'LEFT JOIN pesanan, lalu COUNT(o.id).' },
+    { q: 'Tampilkan nama pelanggan yang <b>belum pernah memesan</b>.', sol: 'SELECT c.nama FROM pelanggan c LEFT JOIN pesanan o ON o.pelanggan_id = c.id WHERE o.id IS NULL;', hint: 'LEFT JOIN ... WHERE o.id IS NULL' },
+    { q: 'Tampilkan nama produk yang <b>belum pernah terjual</b> (tidak ada di detail_pesanan).', sol: 'SELECT p.nama FROM produk p LEFT JOIN detail_pesanan d ON d.produk_id = p.id WHERE d.id IS NULL;', hint: 'Polanya sama dengan soal sebelumnya.' }
+  ] },
+{ id: 'multijoin', lvl: 'menengah', title: 'JOIN banyak tabel', body: `
+<p>JOIN bisa dirangkai. Untuk tahu <b>siapa membeli apa</b>, kita butuh 4 tabel: pelanggan → pesanan → detail_pesanan → produk.</p>
+<pre>SELECT c.nama, p.nama AS produk, d.jumlah
+FROM pelanggan c
+JOIN pesanan o        ON o.pelanggan_id = c.id
+JOIN detail_pesanan d ON d.pesanan_id = o.id
+JOIN produk p         ON p.id = d.produk_id;</pre>
+<p>Pendapatan dihitung dari <code>jumlah × harga_satuan</code>. Harga disimpan di detail_pesanan agar riwayat transaksi tidak berubah ketika harga produk naik.</p>`,
+  ex: "SELECT o.id, c.nama, SUM(d.jumlah * d.harga_satuan) AS total\nFROM pesanan o\nJOIN pelanggan c ON c.id = o.pelanggan_id\nJOIN detail_pesanan d ON d.pesanan_id = o.id\nGROUP BY o.id, c.nama\nORDER BY total DESC;",
+  tasks: [
+    { q: 'Hitung <b>total belanja per pelanggan</b> (nama dan total) dari pesanan berstatus <code>selesai</code>, urut dari yang terbesar.', sol: "SELECT c.nama, SUM(d.jumlah * d.harga_satuan) AS total FROM pelanggan c JOIN pesanan o ON o.pelanggan_id = c.id JOIN detail_pesanan d ON d.pesanan_id = o.id WHERE o.status = 'selesai' GROUP BY c.id, c.nama ORDER BY total DESC;", ordered: true, hint: 'JOIN 3 tabel, WHERE status, GROUP BY pelanggan, SUM(jumlah*harga_satuan).' },
+    { q: 'Hitung <b>total unit terjual per nama kategori</b> (semua status kecuali <code>dibatalkan</code>).', sol: "SELECT k.nama, SUM(d.jumlah) AS unit FROM detail_pesanan d JOIN pesanan o ON o.id = d.pesanan_id JOIN produk p ON p.id = d.produk_id JOIN kategori k ON k.id = p.kategori_id WHERE o.status <> 'dibatalkan' GROUP BY k.nama;", hint: "detail_pesanan → pesanan (untuk status) → produk → kategori. WHERE o.status <> 'dibatalkan'." }
+  ] },
+{ id: 'selfjoin', lvl: 'menengah', title: 'Self join', body: `
+<p>Tabel bisa di-JOIN dengan <b>dirinya sendiri</b>. Tabel <code>pegawai</code> punya kolom <code>atasan_id</code> yang merujuk ke <code>pegawai.id</code> lain.</p>
+<pre>SELECT b.nama AS bawahan, a.nama AS atasan
+FROM pegawai b
+LEFT JOIN pegawai a ON b.atasan_id = a.id;</pre>
+<p>Kuncinya: beri dua alias berbeda (<code>b</code> dan <code>a</code>) seolah-olah ada dua tabel. Direktur tidak punya atasan, sehingga muncul NULL berkat LEFT JOIN.</p>`,
+  ex: "SELECT b.nama AS bawahan, b.jabatan, a.nama AS atasan\nFROM pegawai b\nLEFT JOIN pegawai a ON b.atasan_id = a.id;",
+  tasks: [
+    { q: 'Tampilkan nama setiap atasan dan <b>jumlah bawahan langsungnya</b> (hanya yang punya bawahan).', sol: 'SELECT a.nama, COUNT(*) AS jumlah_bawahan FROM pegawai b JOIN pegawai a ON b.atasan_id = a.id GROUP BY a.id, a.nama;', hint: 'JOIN pegawai b dengan pegawai a, lalu GROUP BY atasan.' },
+    { q: 'Tampilkan nama pegawai yang <b>gajinya lebih dari setengah gaji atasannya</b>, beserta nama atasannya.', sol: 'SELECT b.nama, a.nama AS atasan FROM pegawai b JOIN pegawai a ON b.atasan_id = a.id WHERE b.gaji > a.gaji / 2;', hint: 'WHERE b.gaji > a.gaji / 2' }
+  ] },
+{ id: 'subquery', lvl: 'menengah', title: 'Subquery', body: `
+<p><b>Subquery</b> adalah query di dalam query. Bisa diletakkan di beberapa tempat:</p>
+<pre>-- di WHERE, menghasilkan 1 nilai
+SELECT nama, harga FROM produk
+WHERE harga > (SELECT AVG(harga) FROM produk);
+
+-- di WHERE dengan IN, menghasilkan daftar
+SELECT nama FROM pelanggan
+WHERE id IN (SELECT pelanggan_id FROM pesanan WHERE status = 'dibatalkan');
+
+-- EXISTS: ada tidaknya baris terkait
+SELECT nama FROM produk p
+WHERE NOT EXISTS (SELECT 1 FROM detail_pesanan d WHERE d.produk_id = p.id);
+
+-- di FROM (tabel turunan, wajib diberi alias)
+SELECT AVG(total) FROM
+  (SELECT pesanan_id, SUM(jumlah * harga_satuan) AS total
+   FROM detail_pesanan GROUP BY pesanan_id) t;</pre>
+<p>Subquery yang memakai kolom dari query luar (seperti contoh EXISTS) disebut <b>subquery berkorelasi</b>; ia dihitung ulang untuk setiap baris luar.</p>`,
+  ex: "SELECT nama, harga\nFROM produk\nWHERE harga > (SELECT AVG(harga) FROM produk)\nORDER BY harga DESC;",
+  tasks: [
+    { q: 'Tampilkan nama dan gaji pegawai yang gajinya <b>di atas rata-rata</b> gaji semua pegawai.', sol: 'SELECT nama, gaji FROM pegawai WHERE gaji > (SELECT AVG(gaji) FROM pegawai);', hint: 'WHERE gaji > (SELECT AVG(gaji) FROM pegawai)' },
+    { q: 'Tampilkan nama pelanggan yang <b>pernah membeli produk kategori Buku</b> (kategori_id 4). Gunakan subquery dengan IN.', sol: 'SELECT nama FROM pelanggan WHERE id IN (SELECT o.pelanggan_id FROM pesanan o JOIN detail_pesanan d ON d.pesanan_id = o.id JOIN produk p ON p.id = d.produk_id WHERE p.kategori_id = 4);', hint: 'Subquery mengembalikan daftar pelanggan_id.' },
+    { q: 'Tampilkan nama dan harga produk <b>termahal di kategorinya masing-masing</b> (subquery berkorelasi).', sol: 'SELECT nama, harga FROM produk p WHERE harga = (SELECT MAX(harga) FROM produk x WHERE x.kategori_id = p.kategori_id);', hint: 'WHERE harga = (SELECT MAX(harga) FROM produk x WHERE x.kategori_id = p.kategori_id)' }
+  ] },
+{ id: 'case', lvl: 'menengah', title: 'CASE WHEN', body: `
+<p><code>CASE</code> adalah "if-else" di dalam SQL:</p>
+<pre>SELECT nama, harga,
+  CASE
+    WHEN harga < 100000 THEN 'Murah'
+    WHEN harga < 500000 THEN 'Sedang'
+    ELSE 'Mahal'
+  END AS kelas_harga
+FROM produk;</pre>
+<p>Kondisi diperiksa berurutan dari atas; yang pertama benar dipakai. CASE juga bisa dipakai di dalam agregat untuk membuat ringkasan bersyarat: <code>SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END)</code>. Untuk dua pilihan saja, ada singkatan <code>IF(syarat, a, b)</code>.</p>`,
+  ex: "SELECT nama, stok,\n  CASE\n    WHEN stok = 0 THEN 'Habis'\n    WHEN stok < 10 THEN 'Menipis'\n    ELSE 'Aman'\n  END AS status_stok\nFROM produk;",
+  tasks: [
+    { q: "Tampilkan nama, harga, dan kolom <code>kelas_harga</code>: 'Murah' jika &lt; 100.000, 'Sedang' jika &lt; 500.000, selain itu 'Mahal'.", sol: "SELECT nama, harga, CASE WHEN harga < 100000 THEN 'Murah' WHEN harga < 500000 THEN 'Sedang' ELSE 'Mahal' END AS kelas_harga FROM produk;", hint: 'Salin pola dari materi.' },
+    { q: "Dalam <b>satu baris</b>, hitung jumlah pesanan berstatus selesai (alias <code>selesai</code>) dan dibatalkan (alias <code>batal</code>).", sol: "SELECT SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END) AS selesai, SUM(CASE WHEN status = 'dibatalkan' THEN 1 ELSE 0 END) AS batal FROM pesanan;", hint: "SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END)" }
+  ] },
+{ id: 'union', lvl: 'menengah', title: 'UNION', body: `
+<p><code>UNION</code> menumpuk hasil dua SELECT menjadi satu. Syaratnya: <b>jumlah kolom sama</b> dan tipe datanya cocok.</p>
+<pre>SELECT nama, kota, 'Pelanggan' AS peran FROM pelanggan
+UNION ALL
+SELECT nama, kota, 'Pegawai' FROM pegawai;</pre>
+<p><code>UNION</code> menghapus baris duplikat, sedangkan <code>UNION ALL</code> tidak (lebih cepat). <code>ORDER BY</code> ditulis sekali di paling akhir.</p>`,
+  ex: "SELECT kota FROM pelanggan\nUNION\nSELECT kota FROM pegawai\nORDER BY kota;",
+  tasks: [
+    { q: 'Tampilkan daftar <b>semua kota</b> yang muncul di tabel pelanggan maupun pegawai, <b>tanpa duplikat</b>.', sol: 'SELECT kota FROM pelanggan UNION SELECT kota FROM pegawai;', hint: 'UNION (bukan UNION ALL).' }
+  ] },
+/* ---------------- MAHIR ---------------- */
+{ id: 'ddl', lvl: 'mahir', title: 'CREATE TABLE & constraint', body: `
+<p><b>DDL</b> (Data Definition Language) dipakai untuk membuat struktur. Constraint menjaga data tetap benar:</p>
+<pre>CREATE TABLE ulasan (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  produk_id INT NOT NULL,
+  pelanggan_id INT NOT NULL,
+  rating TINYINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  komentar TEXT,
+  dibuat DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (produk_id) REFERENCES produk(id),
+  FOREIGN KEY (pelanggan_id) REFERENCES pelanggan(id)
+) ENGINE=InnoDB;</pre>
+<table class="ref"><tr><th>PRIMARY KEY</th><td>identitas unik tiap baris, tidak boleh NULL</td></tr>
+<tr><th>AUTO_INCREMENT</th><td>angka urut otomatis</td></tr>
+<tr><th>NOT NULL</th><td>wajib diisi</td></tr>
+<tr><th>UNIQUE</th><td>tidak boleh kembar</td></tr>
+<tr><th>DEFAULT</th><td>nilai bawaan bila tidak diisi</td></tr>
+<tr><th>CHECK</th><td>aturan nilai</td></tr>
+<tr><th>FOREIGN KEY</th><td>harus merujuk baris yang ada di tabel lain</td></tr></table>
+<p>Tipe data umum: <code>INT</code>, <code>DECIMAL(12,2)</code> (uang), <code>VARCHAR(n)</code>, <code>TEXT</code>, <code>DATE</code>, <code>DATETIME</code>, <code>BOOLEAN</code>, <code>ENUM('a','b')</code>.</p>
+<p>Setelah membuat tabel, cobalah melanggar constraint, misalnya memasukkan rating 9 atau produk_id 999, lalu baca pesan errornya.</p>`,
+  ex: "CREATE TABLE ulasan (\n  id INT AUTO_INCREMENT PRIMARY KEY,\n  produk_id INT NOT NULL,\n  pelanggan_id INT NOT NULL,\n  rating TINYINT NOT NULL CHECK (rating BETWEEN 1 AND 5),\n  komentar TEXT,\n  dibuat DATETIME DEFAULT CURRENT_TIMESTAMP,\n  FOREIGN KEY (produk_id) REFERENCES produk(id),\n  FOREIGN KEY (pelanggan_id) REFERENCES pelanggan(id)\n) ENGINE=InnoDB;\n\nINSERT INTO ulasan (produk_id, pelanggan_id, rating, komentar)\nVALUES (14, 1, 5, 'Bukunya mudah dipahami');\n\nSELECT * FROM ulasan;",
+  tasks: [
+    { q: 'Buat tabel <code>supplier</code> dengan kolom: <code>id</code> (INT, AUTO_INCREMENT, PRIMARY KEY), <code>nama</code> (VARCHAR(100), NOT NULL), <code>telepon</code> (VARCHAR(20), UNIQUE), <code>kota</code> (VARCHAR(50)). Lalu isi satu baris: <i>PT Sumber Makmur</i>, <i>021-555123</i>, <i>Jakarta</i>.', sol: "CREATE TABLE supplier (\n  id INT AUTO_INCREMENT PRIMARY KEY,\n  nama VARCHAR(100) NOT NULL,\n  telepon VARCHAR(20) UNIQUE,\n  kota VARCHAR(50)\n);\nINSERT INTO supplier (nama, telepon, kota) VALUES ('PT Sumber Makmur', '021-555123', 'Jakarta');", check: 'SELECT id, nama, telepon, kota FROM supplier;', hint: 'CREATE TABLE supplier ( ... ); lalu INSERT INTO supplier ...' }
+  ] },
+{ id: 'alter', lvl: 'mahir', title: 'ALTER, DROP & index', body: `
+<p>Mengubah struktur tabel yang sudah ada:</p>
+<pre>ALTER TABLE pelanggan ADD COLUMN telepon VARCHAR(20);
+ALTER TABLE pelanggan RENAME COLUMN telepon TO no_hp;
+ALTER TABLE pelanggan DROP COLUMN no_hp;
+DROP TABLE IF EXISTS ulasan;   -- hapus tabel beserta isinya
+TRUNCATE TABLE nama_tabel;     -- kosongkan isi, struktur tetap</pre>
+<p><b>Index</b> mempercepat pencarian, seperti daftar isi buku. Tanpa index, MySQL membaca seluruh tabel (full scan).</p>
+<pre>CREATE INDEX idx_produk_nama ON produk (nama);
+SHOW INDEX FROM produk;
+EXPLAIN SELECT * FROM produk WHERE nama = 'Matras Yoga';</pre>
+<p>Kolom yang sering dipakai di <code>WHERE</code>, <code>JOIN</code>, dan <code>ORDER BY</code> adalah kandidat index. Tapi index memperlambat INSERT/UPDATE dan memakan ruang, jadi jangan berlebihan.</p>
+<p class="tip">Di sandbox, keluaran <code>EXPLAIN</code> berupa rencana eksekusi sederhana: <i>SCAN</i> = baca semua baris, <i>SEARCH ... USING INDEX</i> = memakai index. MySQL asli menampilkan tabel dengan kolom type, key, rows, dan seterusnya.</p>`,
+  ex: "EXPLAIN SELECT * FROM pelanggan WHERE kota = 'Bandung';\nCREATE INDEX idx_pelanggan_kota ON pelanggan (kota);\nEXPLAIN SELECT * FROM pelanggan WHERE kota = 'Bandung';",
+  tasks: [
+    { q: 'Tambahkan kolom <code>diskon</code> bertipe <code>INT</code> dengan <code>DEFAULT 0</code> ke tabel <code>produk</code>.', sol: 'ALTER TABLE produk ADD COLUMN diskon INT DEFAULT 0;', check: 'SELECT SUM(diskon) AS s, COUNT(diskon) AS n FROM produk;', hint: 'ALTER TABLE produk ADD COLUMN ...' },
+    { q: 'Buat index bernama <code>idx_pesanan_tanggal</code> pada kolom <code>tanggal</code> di tabel <code>pesanan</code>.', sol: 'CREATE INDEX idx_pesanan_tanggal ON pesanan (tanggal);', check: 'SHOW INDEX FROM pesanan;', hint: 'CREATE INDEX nama ON tabel (kolom);' }
+  ] },
+{ id: 'view', lvl: 'mahir', title: 'VIEW', body: `
+<p><b>View</b> adalah query yang disimpan dan bisa dipakai seperti tabel. Cocok untuk menyederhanakan query rumit atau membatasi kolom yang boleh dilihat.</p>
+<pre>CREATE VIEW v_penjualan AS
+SELECT o.id, o.tanggal, c.nama AS pelanggan,
+       SUM(d.jumlah * d.harga_satuan) AS total
+FROM pesanan o
+JOIN pelanggan c ON c.id = o.pelanggan_id
+JOIN detail_pesanan d ON d.pesanan_id = o.id
+WHERE o.status = 'selesai'
+GROUP BY o.id, o.tanggal, c.nama;
+
+SELECT * FROM v_penjualan WHERE total > 1000000;</pre>
+<p>View tidak menyimpan data; isinya selalu dihitung ulang dari tabel asli. Ubah dengan <code>CREATE OR REPLACE VIEW</code>, hapus dengan <code>DROP VIEW</code>. <code>SHOW FULL TABLES</code> menunjukkan mana tabel dan mana view.</p>`,
+  ex: "CREATE OR REPLACE VIEW v_penjualan AS\nSELECT o.id, o.tanggal, c.nama AS pelanggan,\n       SUM(d.jumlah * d.harga_satuan) AS total\nFROM pesanan o\nJOIN pelanggan c ON c.id = o.pelanggan_id\nJOIN detail_pesanan d ON d.pesanan_id = o.id\nWHERE o.status = 'selesai'\nGROUP BY o.id, o.tanggal, c.nama;\n\nSELECT * FROM v_penjualan ORDER BY total DESC LIMIT 5;",
+  tasks: [
+    { q: "Buat view <code>v_stok_menipis</code> yang berisi <code>id</code>, <code>nama</code>, dan <code>stok</code> produk yang stoknya <b>kurang dari 10</b>.", sol: 'CREATE VIEW v_stok_menipis AS SELECT id, nama, stok FROM produk WHERE stok < 10;', check: 'SELECT * FROM v_stok_menipis;', hint: 'CREATE VIEW v_stok_menipis AS SELECT ...' }
+  ] },
+{ id: 'transaksi', lvl: 'mahir', title: 'Transaksi (ACID)', body: `
+<p><b>Transaksi</b> menjamin sekumpulan perintah berhasil <b>semua</b> atau batal <b>semua</b>. Contoh klasik: saat pesanan dibuat, stok harus berkurang. Kalau salah satu gagal, keduanya harus dibatalkan.</p>
+<pre>START TRANSACTION;
+UPDATE produk SET stok = stok - 2 WHERE id = 2;
+INSERT INTO pesanan (pelanggan_id, pegawai_id, tanggal, status)
+VALUES (3, 5, CURDATE(), 'diproses');
+INSERT INTO detail_pesanan (pesanan_id, produk_id, jumlah, harga_satuan)
+VALUES (LAST_INSERT_ID(), 2, 2, 185000);
+COMMIT;     -- simpan permanen
+-- atau ROLLBACK; untuk membatalkan semuanya</pre>
+<p>Sifat <b>ACID</b>: <i>Atomicity</i> (semua atau tidak sama sekali), <i>Consistency</i> (aturan tetap terjaga), <i>Isolation</i> (transaksi tidak saling ganggu), <i>Durability</i> (yang sudah di-COMMIT tidak hilang). Di MySQL, transaksi butuh engine <b>InnoDB</b> (bawaan).</p>
+<p>Ada juga <code>SAVEPOINT nama;</code> dan <code>ROLLBACK TO nama;</code> untuk membatalkan sebagian.</p>
+<p class="tip">Eksperimen: jalankan START TRANSACTION dan DELETE FROM detail_pesanan; lalu SELECT COUNT(*) (kosong!), kemudian ROLLBACK; dan hitung lagi.</p>`,
+  ex: "START TRANSACTION;\nDELETE FROM detail_pesanan;\nSELECT COUNT(*) AS sisa FROM detail_pesanan;\nROLLBACK;\nSELECT COUNT(*) AS setelah_rollback FROM detail_pesanan;",
+  tasks: [
+    { q: 'Dalam satu transaksi: kurangi stok produk id <b>1</b> sebanyak <b>1</b>, lalu tambahkan stok produk id <b>2</b> sebanyak <b>1</b>, kemudian <b>COMMIT</b>.', sol: 'START TRANSACTION;\nUPDATE produk SET stok = stok - 1 WHERE id = 1;\nUPDATE produk SET stok = stok + 1 WHERE id = 2;\nCOMMIT;', check: 'SELECT id, stok FROM produk WHERE id IN (1, 2) ORDER BY id;', ordered: true, hint: 'START TRANSACTION; UPDATE ...; UPDATE ...; COMMIT;' },
+    { q: 'Mulai transaksi, ubah harga <b>semua</b> produk menjadi 0, lalu <b>batalkan</b> dengan ROLLBACK, sehingga harga kembali seperti semula.', sol: 'START TRANSACTION;\nUPDATE produk SET harga = 0;\nROLLBACK;', check: 'SELECT id, harga FROM produk ORDER BY id;', ordered: true, hint: 'Akhiri dengan ROLLBACK, bukan COMMIT.' }
+  ] },
+{ id: 'cte', lvl: 'mahir', title: 'CTE (WITH)', body: `
+<p><b>CTE</b> (Common Table Expression, MySQL 8+) memberi nama pada subquery agar query panjang lebih mudah dibaca, seperti variabel sementara.</p>
+<pre>WITH penjualan AS (
+  SELECT o.pelanggan_id, SUM(d.jumlah * d.harga_satuan) AS total
+  FROM pesanan o
+  JOIN detail_pesanan d ON d.pesanan_id = o.id
+  WHERE o.status = 'selesai'
+  GROUP BY o.pelanggan_id
+)
+SELECT c.nama, p.total
+FROM penjualan p
+JOIN pelanggan c ON c.id = p.pelanggan_id
+WHERE p.total > (SELECT AVG(total) FROM penjualan);</pre>
+<p>Beberapa CTE bisa ditulis berurutan dipisah koma: <code>WITH a AS (...), b AS (...) SELECT ...</code>. CTE yang belakangan boleh memakai CTE sebelumnya.</p>`,
+  ex: "WITH per_bulan AS (\n  SELECT DATE_FORMAT(o.tanggal, '%Y-%m') AS bulan,\n         SUM(d.jumlah * d.harga_satuan) AS pendapatan\n  FROM pesanan o\n  JOIN detail_pesanan d ON d.pesanan_id = o.id\n  WHERE o.status = 'selesai'\n  GROUP BY bulan\n)\nSELECT * FROM per_bulan ORDER BY bulan;",
+  tasks: [
+    { q: 'Dengan CTE, hitung <b>total pendapatan per kategori</b> (nama kategori dan total, pesanan <code>selesai</code> saja), lalu tampilkan hanya kategori yang pendapatannya <b>di atas rata-rata</b> semua kategori.', sol: "WITH per_kat AS (\n  SELECT k.nama, SUM(d.jumlah * d.harga_satuan) AS total\n  FROM detail_pesanan d\n  JOIN pesanan o ON o.id = d.pesanan_id\n  JOIN produk p ON p.id = d.produk_id\n  JOIN kategori k ON k.id = p.kategori_id\n  WHERE o.status = 'selesai'\n  GROUP BY k.nama\n)\nSELECT nama, total FROM per_kat WHERE total > (SELECT AVG(total) FROM per_kat);", hint: 'Buat CTE per_kat dulu, lalu bandingkan total dengan (SELECT AVG(total) FROM per_kat).' }
+  ] },
+{ id: 'window', lvl: 'mahir', title: 'Window function: peringkat', body: `
+<p><b>Window function</b> (MySQL 8+) menghitung nilai dari sekelompok baris <b>tanpa menggabungkannya</b> seperti GROUP BY: setiap baris tetap tampil.</p>
+<pre>SELECT nama, kategori_id, harga,
+  ROW_NUMBER() OVER (PARTITION BY kategori_id ORDER BY harga DESC) AS no,
+  RANK()       OVER (ORDER BY harga DESC) AS peringkat,
+  AVG(harga)   OVER (PARTITION BY kategori_id) AS rata_kategori
+FROM produk;</pre>
+<ul><li><code>PARTITION BY</code>: membagi kelompok (seperti GROUP BY, tapi baris tidak digabung)</li>
+<li><code>ORDER BY</code> di dalam OVER: urutan perhitungan</li>
+<li><code>ROW_NUMBER()</code> 1,2,3,4 · <code>RANK()</code> 1,2,2,4 · <code>DENSE_RANK()</code> 1,2,2,3</li></ul>
+<p>Hasil window function tidak bisa langsung disaring dengan WHERE. Bungkus dengan subquery atau CTE: <code>WITH r AS (...) SELECT * FROM r WHERE no = 1</code>.</p>`,
+  ex: "SELECT nama, kategori_id, harga,\n  ROW_NUMBER() OVER (PARTITION BY kategori_id ORDER BY harga DESC) AS no_urut,\n  ROUND(AVG(harga) OVER (PARTITION BY kategori_id)) AS rata_kategori\nFROM produk\nORDER BY kategori_id, no_urut;",
+  tasks: [
+    { q: 'Tampilkan nama, jabatan, gaji, dan <b>peringkat gaji</b> (alias <code>peringkat</code>) setiap pegawai di antara seluruh pegawai memakai <code>RANK()</code>, urut dari peringkat 1.', sol: 'SELECT nama, jabatan, gaji, RANK() OVER (ORDER BY gaji DESC) AS peringkat FROM pegawai ORDER BY peringkat;', ordered: true, hint: 'RANK() OVER (ORDER BY gaji DESC)' },
+    { q: 'Tampilkan <b>produk termahal di setiap kategori</b> (kategori_id, nama, harga) memakai <code>ROW_NUMBER()</code> dan CTE. Abaikan produk tanpa kategori.', sol: 'WITH r AS (\n  SELECT kategori_id, nama, harga,\n    ROW_NUMBER() OVER (PARTITION BY kategori_id ORDER BY harga DESC) AS rn\n  FROM produk\n  WHERE kategori_id IS NOT NULL\n)\nSELECT kategori_id, nama, harga FROM r WHERE rn = 1;', hint: 'PARTITION BY kategori_id ORDER BY harga DESC, lalu ambil rn = 1.' }
+  ] },
+{ id: 'window2', lvl: 'mahir', title: 'Window function: LAG & running total', body: `
+<p>Window function juga dipakai untuk analisis deret waktu:</p>
+<pre>SUM(x) OVER (ORDER BY bulan)   -- total berjalan (kumulatif)
+LAG(x)  OVER (ORDER BY bulan)  -- nilai baris sebelumnya
+LEAD(x) OVER (ORDER BY bulan)  -- nilai baris sesudahnya</pre>
+<p>Contoh: pendapatan per bulan, total kumulatif, dan selisih dengan bulan lalu.</p>
+<pre>WITH b AS (
+  SELECT DATE_FORMAT(o.tanggal, '%Y-%m') AS bulan,
+         SUM(d.jumlah * d.harga_satuan) AS pendapatan
+  FROM pesanan o JOIN detail_pesanan d ON d.pesanan_id = o.id
+  WHERE o.status = 'selesai'
+  GROUP BY bulan
+)
+SELECT bulan, pendapatan,
+  SUM(pendapatan) OVER (ORDER BY bulan) AS kumulatif,
+  pendapatan - LAG(pendapatan) OVER (ORDER BY bulan) AS selisih
+FROM b;</pre>`,
+  ex: "WITH b AS (\n  SELECT DATE_FORMAT(o.tanggal, '%Y-%m') AS bulan,\n         SUM(d.jumlah * d.harga_satuan) AS pendapatan\n  FROM pesanan o JOIN detail_pesanan d ON d.pesanan_id = o.id\n  WHERE o.status = 'selesai'\n  GROUP BY bulan\n)\nSELECT bulan, pendapatan,\n  SUM(pendapatan) OVER (ORDER BY bulan) AS kumulatif,\n  pendapatan - LAG(pendapatan) OVER (ORDER BY bulan) AS selisih\nFROM b;",
+  tasks: [
+    { q: 'Untuk setiap pesanan, tampilkan id, tanggal, dan <b>tanggal pesanan sebelumnya dari pelanggan yang sama</b> (alias <code>pesanan_sebelumnya</code>), urut per pelanggan lalu tanggal. Sertakan juga pelanggan_id.', sol: 'SELECT pelanggan_id, id, tanggal,\n  LAG(tanggal) OVER (PARTITION BY pelanggan_id ORDER BY tanggal, id) AS pesanan_sebelumnya\nFROM pesanan\nORDER BY pelanggan_id, tanggal, id;', ordered: true, hint: 'LAG(tanggal) OVER (PARTITION BY pelanggan_id ORDER BY tanggal, id)' }
+  ] },
+{ id: 'rekursif', lvl: 'mahir', title: 'CTE rekursif', body: `
+<p><b>CTE rekursif</b> memanggil dirinya sendiri. Cocok untuk data berbentuk pohon/hierarki seperti struktur organisasi.</p>
+<pre>WITH RECURSIVE org AS (
+  -- titik awal (anchor): pegawai tanpa atasan
+  SELECT id, nama, jabatan, 1 AS level
+  FROM pegawai WHERE atasan_id IS NULL
+  UNION ALL
+  -- langkah rekursif: bawahan dari baris sebelumnya
+  SELECT p.id, p.nama, p.jabatan, org.level + 1
+  FROM pegawai p
+  JOIN org ON p.atasan_id = org.id
+)
+SELECT * FROM org ORDER BY level, nama;</pre>
+<p>Rekursi berhenti ketika langkah rekursif tidak menghasilkan baris baru. Contoh lain: membuat deret angka atau tanggal.</p>
+<pre>WITH RECURSIVE angka AS (
+  SELECT 1 AS n UNION ALL SELECT n + 1 FROM angka WHERE n < 10
+) SELECT n FROM angka;</pre>`,
+  ex: "WITH RECURSIVE org AS (\n  SELECT id, nama, jabatan, 1 AS level, CAST(nama AS CHAR(200)) AS jalur\n  FROM pegawai WHERE atasan_id IS NULL\n  UNION ALL\n  SELECT p.id, p.nama, p.jabatan, org.level + 1,\n         CONCAT(org.jalur, ' > ', p.nama)\n  FROM pegawai p\n  JOIN org ON p.atasan_id = org.id\n)\nSELECT level, nama, jabatan, jalur FROM org ORDER BY jalur;",
+  tasks: [
+    { q: 'Tampilkan nama dan <b>level</b> setiap pegawai dalam hierarki (Direktur = level 1, bawahannya level 2, dan seterusnya).', sol: 'WITH RECURSIVE org AS (\n  SELECT id, nama, 1 AS level FROM pegawai WHERE atasan_id IS NULL\n  UNION ALL\n  SELECT p.id, p.nama, org.level + 1 FROM pegawai p JOIN org ON p.atasan_id = org.id\n)\nSELECT nama, level FROM org;', hint: 'Anchor: atasan_id IS NULL; rekursif: JOIN org ON p.atasan_id = org.id.' },
+    { q: 'Buat deret <b>tanggal 1 sampai 7 Januari 2024</b> (satu kolom bernama <code>tgl</code>) dengan CTE rekursif dan <code>DATE_ADD</code>.', sol: "WITH RECURSIVE t AS (\n  SELECT '2024-01-01' AS tgl\n  UNION ALL\n  SELECT DATE_ADD(tgl, INTERVAL 1 DAY) FROM t WHERE tgl < '2024-01-07'\n)\nSELECT tgl FROM t;", ordered: true, hint: "Mulai dari SELECT '2024-01-01' AS tgl, berhenti saat tgl < '2024-01-07' tidak terpenuhi." }
+  ] },
+{ id: 'trigger', lvl: 'mahir', title: 'Trigger', body: `
+<p><b>Trigger</b> adalah perintah yang berjalan <b>otomatis</b> saat terjadi INSERT, UPDATE, atau DELETE pada sebuah tabel. Contoh: setiap ada barang terjual, stok berkurang sendiri.</p>
+<pre>DELIMITER $$
+CREATE TRIGGER kurangi_stok
+AFTER INSERT ON detail_pesanan
+FOR EACH ROW
+BEGIN
+  UPDATE produk SET stok = stok - NEW.jumlah
+  WHERE id = NEW.produk_id;
+END$$
+DELIMITER ;</pre>
+<p><code>NEW</code> = baris yang baru dimasukkan/diubah, <code>OLD</code> = baris sebelum diubah/dihapus. <code>DELIMITER</code> diperlukan di klien MySQL agar titik koma di dalam BEGIN...END tidak dianggap akhir perintah; sandbox memahami keduanya.</p>
+<p>Waktu: <code>BEFORE</code> atau <code>AFTER</code>. Lihat daftar trigger dengan <code>SHOW TRIGGERS;</code>, hapus dengan <code>DROP TRIGGER nama;</code>.</p>
+<p class="tip">Keterbatasan sandbox: <code>SET NEW.kolom = ...</code> di trigger BEFORE belum didukung. Trigger AFTER yang menjalankan UPDATE/INSERT ke tabel lain bisa dipakai penuh.</p>`,
+  ex: "CREATE TABLE log_harga (\n  id INT AUTO_INCREMENT PRIMARY KEY,\n  produk_id INT,\n  harga_lama INT,\n  harga_baru INT,\n  waktu DATETIME DEFAULT CURRENT_TIMESTAMP\n);\n\nDELIMITER $$\nCREATE TRIGGER catat_harga\nAFTER UPDATE ON produk\nFOR EACH ROW\nBEGIN\n  INSERT INTO log_harga (produk_id, harga_lama, harga_baru)\n  VALUES (OLD.id, OLD.harga, NEW.harga);\nEND$$\nDELIMITER ;\n\nUPDATE produk SET harga = 99000 WHERE id = 14;\nSELECT * FROM log_harga;",
+  tasks: [
+    { q: 'Buat trigger <code>kurangi_stok</code> yang <b>mengurangi stok produk</b> setiap ada baris baru di <code>detail_pesanan</code> (sesuai <code>NEW.jumlah</code>). Pemeriksa akan memasukkan 3 unit produk id 5 untuk mengujinya.', sol: 'DELIMITER $$\nCREATE TRIGGER kurangi_stok\nAFTER INSERT ON detail_pesanan\nFOR EACH ROW\nBEGIN\n  UPDATE produk SET stok = stok - NEW.jumlah WHERE id = NEW.produk_id;\nEND$$\nDELIMITER ;', check: 'INSERT INTO detail_pesanan (pesanan_id, produk_id, jumlah, harga_satuan) VALUES (1, 5, 3, 95000);\nSELECT id, stok FROM produk WHERE id = 5;', hint: 'AFTER INSERT ON detail_pesanan ... UPDATE produk SET stok = stok - NEW.jumlah WHERE id = NEW.produk_id' }
+  ] },
+{ id: 'procedure', lvl: 'mahir', title: 'Stored procedure & variabel', body: `
+<p><b>Stored procedure</b> adalah kumpulan perintah SQL yang disimpan di server dan dipanggil dengan <code>CALL</code>. Contoh di MySQL asli:</p>
+<pre>DELIMITER $$
+CREATE PROCEDURE penjualan_pelanggan(IN p_id INT)
+BEGIN
+  SELECT o.id, o.tanggal, SUM(d.jumlah * d.harga_satuan) AS total
+  FROM pesanan o JOIN detail_pesanan d ON d.pesanan_id = o.id
+  WHERE o.pelanggan_id = p_id
+  GROUP BY o.id, o.tanggal;
+END$$
+DELIMITER ;
+
+CALL penjualan_pelanggan(2);</pre>
+<p class="warn">Mesin sandbox ini <b>belum bisa menjalankan</b> stored procedure. Pelajari sintaksnya di sini, lalu praktikkan di MySQL sungguhan (XAMPP, Laragon, atau MySQL Workbench).</p>
+<p>Yang <b>bisa</b> dicoba di sandbox adalah <b>variabel pengguna</b>, yang berguna untuk menyimpan nilai antar-query:</p>
+<pre>SET @min_harga = 300000;
+SELECT nama, harga FROM produk WHERE harga >= @min_harga;
+
+SET @rata = (SELECT AVG(gaji) FROM pegawai);
+SELECT nama, gaji - @rata AS selisih FROM pegawai;</pre>`,
+  ex: "SET @kota = 'Bandung';\nSELECT nama, email FROM pelanggan WHERE kota = @kota;",
+  tasks: [
+    { q: 'Simpan <b>harga tertinggi</b> produk ke variabel <code>@maks</code>, lalu tampilkan nama dan harga produk yang harganya sama dengan <code>@maks</code>.', sol: 'SET @maks = (SELECT MAX(harga) FROM produk);\nSELECT nama, harga FROM produk WHERE harga = @maks;', hint: 'SET @maks = (SELECT MAX(harga) FROM produk);' }
+  ] },
+{ id: 'keamanan', lvl: 'mahir', title: 'Keamanan & hak akses', body: `
+<p>Di server MySQL sungguhan, setiap aplikasi sebaiknya punya user sendiri dengan hak <b>seminimal mungkin</b>:</p>
+<pre>CREATE USER 'kasir'@'localhost' IDENTIFIED BY 'P@ssw0rdKuat';
+GRANT SELECT, INSERT ON toko_db.pesanan TO 'kasir'@'localhost';
+GRANT SELECT ON toko_db.produk TO 'kasir'@'localhost';
+SHOW GRANTS FOR 'kasir'@'localhost';
+REVOKE INSERT ON toko_db.pesanan FROM 'kasir'@'localhost';</pre>
+<p><b>SQL injection</b> terjadi bila input pengguna ditempel langsung ke query. Misalnya input <code>' OR '1'='1</code> pada:</p>
+<pre>SELECT * FROM pelanggan WHERE email = '' OR '1'='1';</pre>
+<p>Query di atas mengembalikan <b>semua</b> pelanggan. Coba jalankan! Pencegahannya adalah <b>prepared statement</b> (parameter <code>?</code>) di bahasa pemrograman, misalnya PDO di PHP atau mysql2 di Node.js, bukan menggabungkan string.</p>
+<p class="tip">Perintah GRANT/REVOKE/CREATE USER tidak bisa dijalankan di sandbox karena tidak ada server MySQL sungguhan.</p>`,
+  ex: "-- Simulasi SQL injection: input pengguna = ' OR '1'='1\nSELECT * FROM pelanggan WHERE email = '' OR '1'='1';",
+  tasks: [] },
+{ id: 'tantangan', lvl: 'mahir', title: 'Tantangan akhir', body: `
+<p>Saatnya menggabungkan semua yang sudah dipelajari. Soal-soal ini mirip pertanyaan nyata dari tim bisnis. Ada lebih dari satu cara benar; pemeriksa hanya membandingkan <b>hasil</b>, bukan teks query.</p>
+<p>Tips: kerjakan bertahap. Tulis JOIN-nya dulu, periksa hasilnya, baru tambahkan GROUP BY, HAVING, atau window function.</p>`,
+  ex: "-- Tulis jawabanmu di sini\n",
+  tasks: [
+    { q: '<b>Produk terlaris</b>: tampilkan 3 produk dengan total <b>unit</b> terjual terbanyak (nama, total_unit) dari pesanan yang tidak dibatalkan. Urut dari terbanyak; jika sama, urut nama A–Z.', sol: "SELECT p.nama, SUM(d.jumlah) AS total_unit\nFROM detail_pesanan d\nJOIN pesanan o ON o.id = d.pesanan_id\nJOIN produk p ON p.id = d.produk_id\nWHERE o.status <> 'dibatalkan'\nGROUP BY p.id, p.nama\nORDER BY total_unit DESC, p.nama\nLIMIT 3;", ordered: true, hint: 'SUM(jumlah) per produk, ORDER BY total DESC, nama, LIMIT 3.' },
+    { q: '<b>Kinerja penjual</b>: untuk tiap pegawai yang pernah menangani pesanan, tampilkan nama, jumlah pesanan selesai, dan total pendapatannya dari pesanan selesai. Urut dari pendapatan terbesar.', sol: "SELECT g.nama, COUNT(DISTINCT o.id) AS jumlah_pesanan, SUM(d.jumlah * d.harga_satuan) AS pendapatan\nFROM pegawai g\nJOIN pesanan o ON o.pegawai_id = g.id\nJOIN detail_pesanan d ON d.pesanan_id = o.id\nWHERE o.status = 'selesai'\nGROUP BY g.id, g.nama\nORDER BY pendapatan DESC;", ordered: true, hint: 'COUNT(DISTINCT o.id) karena satu pesanan punya beberapa baris detail.' },
+    { q: '<b>Pelanggan setia</b>: tampilkan nama pelanggan yang berbelanja (pesanan selesai) di <b>minimal 3 bulan berbeda</b>, beserta jumlah bulannya.', sol: "SELECT c.nama, COUNT(DISTINCT DATE_FORMAT(o.tanggal, '%Y-%m')) AS jumlah_bulan\nFROM pelanggan c\nJOIN pesanan o ON o.pelanggan_id = c.id\nWHERE o.status = 'selesai'\nGROUP BY c.id, c.nama\nHAVING jumlah_bulan >= 3;", hint: "COUNT(DISTINCT DATE_FORMAT(tanggal, '%Y-%m'))" },
+    { q: "<b>Kontribusi kategori</b>: tampilkan nama kategori, pendapatannya (pesanan selesai), dan <b>persentase</b> terhadap total pendapatan seluruh kategori (dibulatkan 1 desimal, alias <code>persen</code>). Urut dari persen terbesar.", sol: "WITH k AS (\n  SELECT kt.nama, SUM(d.jumlah * d.harga_satuan) AS pendapatan\n  FROM detail_pesanan d\n  JOIN pesanan o ON o.id = d.pesanan_id\n  JOIN produk p ON p.id = d.produk_id\n  JOIN kategori kt ON kt.id = p.kategori_id\n  WHERE o.status = 'selesai'\n  GROUP BY kt.nama\n)\nSELECT nama, pendapatan, ROUND(pendapatan * 100 / SUM(pendapatan) OVER (), 1) AS persen\nFROM k\nORDER BY persen DESC;", ordered: true, hint: 'SUM(pendapatan) OVER () memberi total keseluruhan di setiap baris.' }
+  ] }
+];
+if (typeof module !== 'undefined') module.exports = { LEVELS, LESSONS };
+</script>
+<script>
+{
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('msb-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('msb-' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const SEED = $('#seed-src').textContent;
+const ENGINE_SRC = $('#engine-src').textContent;
+const WORKER_SRC = $('#worker-src').textContent;
+LESSONS.push({ id: 'tentang', lvl: 'lain', title: 'Tentang sandbox (untuk dosen)', tasks: [], ex: 'SHOW TABLES;', body: $('#about').innerHTML });
+const byId = Object.fromEntries(LESSONS.map(l => [l.id, l]));
+
+/* ---------- penyimpanan database (per browser) ---------- */
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(s) { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+let lastSnap = null;
+try { const s = localStorage.getItem('msb-db'); if (s) lastSnap = unb64(s); } catch (e) {}
+function saveSnap(u8) { if (!u8) return; lastSnap = u8; try { localStorage.setItem('msb-db', b64(u8)); } catch (e) {} }
+
+/* ---------- backend: Web Worker (dengan batas waktu) atau thread utama ---------- */
+const Backend = {
+  w: null, seq: 0, pend: new Map(), mode: 'worker', h: null,
+  spawn() {
+    const url = URL.createObjectURL(new Blob([ENGINE_SRC + '\n' + WORKER_SRC], { type: 'text/javascript' }));
+    this.w = new Worker(url);
+    this.w.onmessage = e => { const p = this.pend.get(e.data.id); if (!p) return; clearTimeout(p.t); this.pend.delete(e.data.id); e.data.ok ? p.res(e.data.r) : p.rej(new Error(e.data.err)); };
+    this.w.onerror = e => { e.preventDefault && e.preventDefault(); for (const [id, p] of this.pend) { clearTimeout(p.t); p.rej(new Error('worker')); } this.pend.clear(); };
+  },
+  call(msg, ms = 8000) {
+    if (this.mode === 'main') return this.h(msg);
+    return new Promise((res, rej) => {
+      const id = ++this.seq;
+      const t = setTimeout(() => { this.pend.delete(id); const er = new Error('timeout'); er.timeout = true; rej(er); }, ms);
+      this.pend.set(id, { res, rej, t });
+      this.w.postMessage({ id, ...msg });
+    });
+  },
+  async start() {
+    try { this.spawn(); return await this.call({ type: 'init', seed: SEED, bytes: lastSnap }, 45000); }
+    catch (e) { if (this.w) this.w.terminate(); return this.startMain(); }
+  },
+  loadScript(src, text) { return new Promise((res, rej) => { const s = document.createElement('script'); if (src) { s.src = src; s.onload = res; s.onerror = rej; } s.textContent = text || ''; document.body.appendChild(s); if (!src) res(); }); },
+  async startMain() {
+    this.mode = 'main';
+    for (const u of ['https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js', 'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js', 'https://unpkg.com/sql.js@1.10.3/dist/sql-asm.js']) {
+      try { await this.loadScript(u); if (typeof window.initSqlJs === 'function') break; } catch (e) {}
+    }
+    await this.loadScript(null, ENGINE_SRC + '\n' + WORKER_SRC);
+    this.h = window.__sandboxHandle;
+    return this.h({ type: 'init', seed: SEED, bytes: lastSnap });
+  },
+  async restart() { this.w.terminate(); this.spawn(); return this.call({ type: 'init', seed: SEED, bytes: lastSnap }, 45000); }
+};
+
+/* ---------- status & toast ---------- */
+let ready = false, busy = false;
+function setStatus(kind, text) { const s = $('#status'); s.className = 'status ' + kind; $('.t', s).textContent = text; }
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+
+/* ---------- editor dengan pewarnaan sintaks ---------- */
+const KW = new Set(('select from where and or not in is null like between order by group having limit offset as on join inner left right outer cross natural using union all distinct insert into values update set delete create table view index drop alter add column modify change primary key foreign references unique default check auto_increment constraint if exists case when then else end with recursive over partition rows range unbounded preceding following current row asc desc show tables databases database columns describe desc use start transaction commit rollback savepoint release begin trigger before after for each delimiter explain truncate rename to interval day week month year hour minute second engine true false cascade restrict any some procedure function call grant revoke user identified replace ignore duplicate int integer bigint smallint tinyint mediumint varchar char text longtext date datetime timestamp time decimal numeric float double boolean bool enum unsigned charset collate comment full index indexes keys triggers temporary escape regexp div mod xor sql').split(' '));
+const FN = new Set(('count sum avg min max concat concat_ws upper lower ucase lcase length char_length substring substr mid left right trim ltrim rtrim replace round ceil ceiling floor abs mod pow power sqrt rand now curdate curtime current_date current_timestamp year month day dayname monthname hour minute second datediff date_add date_sub date_format timestampdiff extract last_day ifnull coalesce nullif iif cast convert format lpad rpad locate instr reverse repeat group_concat row_number rank dense_rank ntile lag lead first_value last_value percent_rank cume_dist last_insert_id database version greatest least truncate date quarter week weekday dayofweek str_to_date isnull').split(' '));
+function highlight(src) {
+  const re = /(--[^\n]*|#[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^'\\]|\\.|'')*'?|"(?:[^"\\]|\\.|"")*"?)|(`[^`]*`?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w$]*)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(src))) {
+    out += esc(src.slice(last, m.index)); last = re.lastIndex;
+    const t = esc(m[0]);
+    if (m[1]) out += '<span class="c">' + t + '</span>';
+    else if (m[2]) out += '<span class="s">' + t + '</span>';
+    else if (m[3]) out += '<span class="b">' + t + '</span>';
+    else if (m[4]) out += '<span class="n">' + t + '</span>';
+    else { const w = m[5].toLowerCase(); const after = src.slice(last).match(/^\s*\(/); out += KW.has(w) && !(FN.has(w) && after) ? '<span class="k">' + t + '</span>' : FN.has(w) && after ? '<span class="f">' + t + '</span>' : t; }
+  }
+  return out + esc(src.slice(last)) + '\n';
+}
+const ta = $('#sql'), hl = $('#hl');
+function syncHL() { hl.innerHTML = highlight(ta.value); hl.scrollTop = ta.scrollTop; }
+function setEditor(text, focus = true) { ta.value = text; syncHL(); store.set('editor', text); if (focus) { ta.focus(); ta.setSelectionRange(text.length, text.length); ta.scrollTop = ta.scrollHeight; } }
+ta.addEventListener('input', () => { syncHL(); store.set('editor', ta.value); });
+ta.addEventListener('scroll', () => { hl.scrollTop = ta.scrollTop; });
+ta.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); return; }
+  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); const s = ta.selectionStart, en = ta.selectionEnd; ta.setRangeText('  ', s, en, 'end'); syncHL(); }
+});
+
+/* ---------- progres ---------- */
+let done = store.get('done', {});
+const taskKey = (l, i) => l + ':' + i;
+function lessonState(l) { if (!l.tasks.length) return done[l.id + ':read'] ? 'done' : ''; const n = l.tasks.filter((t, i) => done[taskKey(l.id, i)]).length; return n === 0 ? '' : n === l.tasks.length ? 'done' : 'part'; }
+
+/* ---------- daftar materi ---------- */
+let cur = null;
+function renderRail() {
+  let h = '';
+  for (const lv of LEVELS) {
+    const ls = LESSONS.filter(l => l.lvl === lv.id);
+    const tot = ls.reduce((a, l) => a + l.tasks.length, 0), got = ls.reduce((a, l) => a + l.tasks.filter((t, i) => done[taskKey(l.id, i)]).length, 0);
+    h += `<div class="lvl"><h3>${lv.name}<small>${got}/${tot} latihan</small></h3><div class="meter"><i style="width:${tot ? got / tot * 100 : 0}%"></i></div>`;
+    h += ls.map(l => `<a href="#${l.id}"${l.id === cur ? ' aria-current="page"' : ''}><span class="tick ${lessonState(l)}"></span>${esc(l.title)}</a>`).join('') + '</div>';
+  }
+  h += `<div class="sep">Lainnya</div><a href="#tentang"${cur === 'tentang' ? ' aria-current="page"' : ''}><span class="tick ${lessonState(byId.tentang)}"></span>Tentang sandbox (untuk dosen)</a>`;
+  $('#rail').innerHTML = h;
+  const a = $('#rail a[aria-current]'); if (a && window.innerWidth > 1100) a.scrollIntoView({ block: 'nearest' });
+}
+
+/* ---------- halaman materi ---------- */
+let activeTask = null;
+function renderLesson(id) {
+  const l = byId[id] || LESSONS[0]; cur = l.id; activeTask = null;
+  const i = LESSONS.indexOf(l), prev = LESSONS[i - 1], next = LESSONS[i + 1];
+  const lvName = (LEVELS.find(v => v.id === l.lvl) || { name: 'Lainnya' }).name;
+  const num = LESSONS.filter(x => x.lvl === l.lvl).indexOf(l) + 1;
+  let h = `<p class="crumb">${lvName}${l.lvl !== 'lain' ? ' · Materi ' + num : ''}</p><h1>${esc(l.title)}</h1><div class="body">${l.body}</div>`;
+  if (l.ex) h += `<p><button class="btn dark" id="exBtn">Muat contoh ke editor</button></p>`;
+  if (l.tasks.length) {
+    h += `<h2>Latihan</h2><p class="crumb" style="margin-top:-6px">Tulis jawaban di editor, lalu tekan <b>Periksa jawaban</b>. Jawaban diperiksa di salinan database yang masih baru, jadi perubahan data sebelumnya tidak mengganggu penilaian.</p>`;
+    h += l.tasks.map((t, k) => `<div class="task${done[taskKey(l.id, k)] ? ' done' : ''}" id="task-${k}" data-k="${k}">
+      <div class="head"><span class="num">${k + 1}</span><div class="q">${t.q}</div></div>
+      <div class="acts"><button class="btn ghost" data-a="start">Kerjakan</button><button class="btn dark" data-a="check">Periksa jawaban</button><button class="btn ghost" data-a="hint">Petunjuk</button><button class="btn ghost" data-a="sol">Lihat solusi</button></div>
+      <div class="out"></div></div>`).join('');
+  } else if (l.id !== 'tentang') {
+    h += `<p class="crumb">Materi ini tidak punya latihan otomatis. Coba contoh-contohnya di editor.</p><p><button class="btn ghost" id="readBtn">${done[l.id + ':read'] ? 'Sudah ditandai selesai' : 'Tandai sudah dibaca'}</button></p>`;
+  }
+  h += `<nav class="pager">${prev ? `<a href="#${prev.id}">← Sebelumnya<b>${esc(prev.title)}</b></a>` : '<span></span>'}${next ? `<a href="#${next.id}" style="text-align:right">Berikutnya →<b>${esc(next.title)}</b></a>` : ''}</nav>`;
+  const el = $('#lesson'); el.innerHTML = h; el.scrollTop = 0;
+  if (window.innerWidth <= 760) window.scrollTo(0, 0);
+  for (const pre of $$('.body pre', el)) { const b = document.createElement('button'); b.className = 'try'; b.textContent = 'Coba'; b.type = 'button'; b.addEventListener('click', () => { setEditor(pre.firstChild.textContent.trim() + '\n'); toast('Disalin ke editor. Tekan Jalankan.'); }); pre.appendChild(b); }
+  const ex = $('#exBtn'); if (ex) ex.addEventListener('click', () => { setEditor(l.ex + (l.ex.endsWith('\n') ? '' : '\n')); toast('Contoh dimuat. Tekan Jalankan (Ctrl+Enter).'); });
+  const rb = $('#readBtn'); if (rb) rb.addEventListener('click', () => { done[l.id + ':read'] = true; store.set('done', done); rb.textContent = 'Sudah ditandai selesai'; renderRail(); });
+  renderRail(); store.set('last', l.id);
+  document.title = l.title + ' · Sandbox MySQL';
+}
+function plain(html) { const d = document.createElement('div'); d.innerHTML = html; return d.textContent.replace(/\s+/g, ' ').trim(); }
+function miniTable(s) {
+  if (!s) return '';
+  return `<div class="grid" style="margin-top:6px;max-height:240px"><table><thead><tr>${s.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table></div>${s.total > s.rows.length ? `<small>…dan ${s.total - s.rows.length} baris lagi</small>` : ''}`;
+}
+$('#lesson').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const card = b.closest('.task'), k = +card.dataset.k, l = byId[cur], t = l.tasks[k], out = $('.out', card);
+  $$('.task.active').forEach(x => x.classList.remove('active')); card.classList.add('active'); activeTask = k;
+  const a = b.dataset.a;
+  if (a === 'start') {
+    if (ta.value.trim()) pushHist(ta.value);
+    setEditor(`-- Latihan ${k + 1}: ${plain(t.q)}\n`);
+    toast('Editor siap. Tulis jawabanmu di bawah komentar.');
+  } else if (a === 'hint') {
+    out.innerHTML = `<div class="fb info"><b>Petunjuk:</b> ${esc(t.hint || 'Baca lagi contoh di materi.')}</div>`;
+  } else if (a === 'sol') {
+    out.innerHTML = `<div class="fb info sol"><b>Salah satu solusi:</b><div class="body"><pre>${esc(t.sol)}</pre></div><p style="margin:8px 0 0"><button class="btn ghost" data-a="use">Salin ke editor</button></p></div>`;
+  } else if (a === 'use') {
+    setEditor(t.sol + '\n');
+  } else if (a === 'check') {
+    if (!ready) return toast('Mesin SQL belum siap.');
+    const user = ta.value;
+    out.innerHTML = '<div class="fb info">Memeriksa…</div>';
+    try {
+      const r = await Backend.call({ type: 'check', user, sol: t.sol, check: t.check || null, ordered: !!t.ordered }, 10000);
+      let h = `<div class="fb ${r.verdict === 'ok' ? 'ok' : 'no'}"><b>${esc(r.msg)}</b>${r.hint ? `<div style="color:var(--ink);margin-top:4px">${esc(r.hint)}</div>` : ''}`;
+      if (r.verdict !== 'ok' && r.want) h += `<details><summary>Bandingkan dengan hasil yang diharapkan</summary><p style="margin:8px 0 0">Hasilmu (${r.mine.total} baris):</p>${miniTable(r.mine)}<p style="margin:10px 0 0">Yang diharapkan (${r.want.total} baris):</p>${miniTable(r.want)}</details>`;
+      out.innerHTML = h + '</div>';
+      if (r.verdict === 'ok') { done[taskKey(cur, k)] = true; store.set('done', done); card.classList.add('done'); renderRail(); }
+    } catch (err) {
+      out.innerHTML = `<div class="fb no">${err.timeout ? 'Pemeriksaan dihentikan karena query berjalan terlalu lama. Periksa apakah ada CTE rekursif tanpa syarat berhenti.' : 'Gagal memeriksa: ' + esc(err.message)}</div>`;
+      if (err.timeout) await recover();
+    }
+  }
+});
+
+/* ---------- menjalankan SQL ---------- */
+const MAXSHOW = 300;
+function cell(v) {
+  if (v === null || v === undefined) return '<td class="nul">NULL</td>';
+  if (typeof v === 'number') { const s = Number.isInteger(v) ? String(v) : String(Math.round(v * 1e4) / 1e4); return `<td class="num">${s}</td>`; }
+  if (v instanceof Uint8Array) return `<td class="nul">[BLOB ${v.length} byte]</td>`;
+  return `<td title="${esc(v)}">${esc(v)}</td>`;
+}
+const fmtMs = ms => (ms / 1000).toFixed(3).replace('.', ',') + ' dtk';
+let lastResults = [];
+function renderResults(results, note) {
+  lastResults = results;
+  let h = note || '';
+  results.forEach((r, i) => {
+    const q = esc(r.sql.replace(/\s+/g, ' '));
+    if (r.error) {
+      h += `<div class="log err"><span class="q">${q}</span>${esc(r.error.text)}${r.error.hint ? `<div class="hint">${esc(r.error.hint)}</div>` : ''}</div>`;
+    } else if (r.columns) {
+      const n = r.rows.length, shown = r.rows.slice(0, MAXSHOW);
+      h += `<div class="res"><div class="meta"><code>${q}</code><span>${n === 0 ? 'Empty set' : n + (r.truncated ? '+' : '') + ' baris'} (${fmtMs(r.ms)})</span>${n ? `<button class="cp" data-i="${i}">Salin</button>` : ''}</div>`;
+      h += `<div class="grid"><table><thead><tr><th class="rn">#</th>${r.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>`;
+      h += shown.map((row, j) => `<tr><td class="rn">${j + 1}</td>${row.map(cell).join('')}</tr>`).join('');
+      if (!n) h += `<tr><td class="rn"></td><td colspan="${r.columns.length}" class="nul">Tidak ada baris yang cocok.</td></tr>`;
+      h += `</tbody></table></div>${n > MAXSHOW ? `<small>Menampilkan ${MAXSHOW} dari ${n}${r.truncated ? '+' : ''} baris. Tambahkan LIMIT untuk hasil yang lebih ringkas.</small>` : ''}</div>`;
+    } else {
+      h += `<div class="log ok"><span class="q">${q}</span>${esc(r.info || 'Query OK')} (${fmtMs(r.ms)})</div>`;
+    }
+  });
+  if (!results.length) h += '<div class="empty">Tidak ada perintah untuk dijalankan.</div>';
+  $('#pane-hasil').innerHTML = h;
+  showTab('hasil');
+  $('#pane-hasil').scrollTop = 0;
+}
+$('#pane-hasil').addEventListener('click', async e => {
+  const b = e.target.closest('.cp'); if (!b) return;
+  const r = lastResults[+b.dataset.i];
+  const tsv = [r.columns, ...r.rows].map(row => row.map(v => v === null ? 'NULL' : String(v).replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(tsv); toast('Hasil disalin (bisa ditempel ke Excel/Sheets).'); } catch (err) { toast('Browser menolak akses clipboard.'); }
+});
+function setTx(on) { $('#txBadge').classList.toggle('on', !!on); }
+async function recover() {
+  setStatus('busy', 'Memulihkan…');
+  try { const r = await Backend.restart(); schemaData = r.schema; renderSchema(); setTx(false); } catch (e) {}
+  setStatus('ready', 'Siap');
+}
+async function run() {
+  if (!ready || busy) return;
+  let text = ta.value;
+  const s = ta.selectionStart, en = ta.selectionEnd;
+  let note = '';
+  if (en > s && ta.value.slice(s, en).trim()) { text = ta.value.slice(s, en); note = '<div class="log">Menjalankan teks yang diblok saja.</div>'; }
+  if (!text.trim()) return toast('Editor masih kosong.');
+  busy = true; $('#runBtn').disabled = true; setStatus('busy', 'Menjalankan…');
+  pushHist(ta.value);
+  try {
+    const r = await Backend.call({ type: 'exec', sql: text });
+    if (r.snap) saveSnap(r.snap);
+    if (r.schema) { schemaData = r.schema; renderSchema(); }
+    setTx(r.inTx);
+    renderResults(r.results, note);
+  } catch (err) {
+    if (err.timeout) {
+      renderResults([], '<div class="log err">ERROR 3024 (HY000): Query execution was interrupted, maximum statement execution time exceeded<div class="hint">Query dihentikan setelah 8 detik. Penyebab umum: CTE rekursif tanpa syarat berhenti (WHERE n &lt; ...), atau JOIN tanpa ON yang menghasilkan jutaan baris. Database dikembalikan ke kondisi terakhir yang tersimpan.</div></div>');
+      await recover();
+    } else renderResults([], `<div class="log err">${esc(err.message)}</div>`);
+  }
+  busy = false; $('#runBtn').disabled = false; setStatus('ready', 'Siap');
+}
+$('#runBtn').addEventListener('click', run);
+$('#clearBtn').addEventListener('click', () => { if (ta.value.trim()) pushHist(ta.value); setEditor(''); });
+
+/* ---------- struktur database ---------- */
+let schemaData = [];
+function renderSchema() {
+  const el = $('#pane-skema');
+  if (!schemaData || !schemaData.length) { el.innerHTML = '<div class="empty">Belum ada tabel.</div>'; return; }
+  el.innerHTML = `<p class="crumb" style="margin:0 0 12px">Klik <b>Lihat isi</b> untuk menampilkan data. <span class="key" style="font:600 11px var(--sans);background:var(--mint);color:#0b0c0c;border-radius:4px;padding:0 4px">PK</span> = primary key, <span style="font:600 11px var(--sans);background:var(--line);border-radius:4px;padding:0 4px">FK</span> = foreign key (relasi ke tabel lain).</p><div class="sch">` + schemaData.map(t => `<div class="tbl"><header><b>${esc(t.name)}</b><small>${t.type === 'view' ? 'view · ' : ''}${t.count ?? '?'} baris</small><button data-t="${esc(t.name)}">Lihat isi</button></header><ul>${t.cols.map(c => `<li><span>${esc(c.name)}</span><span class="ty">${esc(c.type)}</span>${c.key === 'PRI' ? '<span class="key">PK</span>' : c.fk ? '<span class="key fk">FK</span>' : ''}</li>${c.fk ? `<span class="fkto">→ ${esc(c.fk)}</span>` : ''}`).join('')}</ul></div>`).join('') + '</div>';
+}
+$('#pane-skema').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; const n = b.dataset.t; const q = /^[A-Za-z_]\w*$/.test(n) ? n : '`' + n + '`'; setEditor(`SELECT * FROM ${q} LIMIT 50;\n`, false); run(); });
+
+/* ---------- riwayat ---------- */
+let hist = store.get('hist', []);
+function pushHist(t) { t = t.trim(); if (!t) return; hist = [t, ...hist.filter(x => x !== t)].slice(0, 40); store.set('hist', hist); renderHist(); }
+function renderHist() { $('#pane-riwayat').innerHTML = hist.length ? `<p class="crumb" style="margin:0 0 8px">Klik untuk memuat kembali ke editor. Tersimpan di browser ini.</p><ul class="hist">${hist.map((h, i) => `<li><button data-h="${i}">${esc(h)}</button></li>`).join('')}</ul>` : '<div class="empty">Belum ada riwayat.</div>'; }
+$('#pane-riwayat').addEventListener('click', e => { const b = e.target.closest('button[data-h]'); if (b) setEditor(hist[+b.dataset.h] + '\n'); });
+
+/* ---------- tab ---------- */
+function showTab(name) { $$('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name)); ['hasil', 'skema', 'riwayat'].forEach(n => $('#pane-' + n).hidden = n !== name); }
+$$('.tabs [data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+/* ---------- menu (layar sempit) ---------- */
+function menu(open) { $('#rail').classList.toggle('open', open); $('#scrim').classList.toggle('on', open); $('#menuBtn').setAttribute('aria-expanded', open); }
+$('#menuBtn').addEventListener('click', () => menu(!$('#rail').classList.contains('open')));
+$('#scrim').addEventListener('click', () => menu(false));
+$('#rail').addEventListener('click', e => { if (e.target.closest('a')) menu(false); });
+
+/* ---------- reset ---------- */
+$('#resetBtn').addEventListener('click', () => { $('#modal').classList.add('on'); $('#mYes').focus(); });
+$('#mNo').addEventListener('click', () => $('#modal').classList.remove('on'));
+$('#modal').addEventListener('keydown', e => { if (e.key === 'Escape') $('#modal').classList.remove('on'); });
+$('#mYes').addEventListener('click', async () => {
+  $('#modal').classList.remove('on');
+  if (!ready) return;
+  const r = await Backend.call({ type: 'reset' });
+  saveSnap(r.snap); schemaData = r.schema; renderSchema(); setTx(false);
+  renderResults([], '<div class="log ok">Database toko_db dikembalikan ke data awal.</div>');
+});
+
+/* ---------- routing ---------- */
+function route() { const id = location.hash.slice(1); renderLesson(byId[id] ? id : (store.get('last', null) && byId[store.get('last', null)] ? store.get('last') : LESSONS[0].id)); }
+window.addEventListener('hashchange', route);
+
+/* ---------- mulai ---------- */
+route();
+setEditor(store.get('editor', '-- Selamat datang! Coba jalankan perintah ini:\nSHOW TABLES;\n\nSELECT nama, harga, stok\nFROM produk\nORDER BY harga DESC\nLIMIT 5;\n'), false);
+renderHist();
+$('#pane-skema').innerHTML = '<div class="loading">Memuat struktur…</div>';
+(async () => {
+  try {
+    const r = await Backend.start();
+    schemaData = r.schema; renderSchema();
+    ready = true; $('#runBtn').disabled = false; setStatus('ready', Backend.mode === 'worker' ? 'Siap' : 'Siap (mode dasar)');
+  } catch (e) {
+    setStatus('', 'Gagal memuat');
+    $('#pane-hasil').innerHTML = `<div class="log err">Mesin SQL gagal dimuat (${esc(e.message)}). Sandbox ini mengunduh pustaka sql.js (±1,5 MB) dari CDN saat pertama dibuka. Periksa koneksi internet, lalu muat ulang halaman.</div>`;
+  }
+})();
+}
+</script>
+
+</body>
+</html>
